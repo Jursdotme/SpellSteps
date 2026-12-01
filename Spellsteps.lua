@@ -51,10 +51,7 @@ end
 
 local slotCount = 0
 for _, family in ipairs(families) do
-    family.opener = "SpellSteppesOpen" .. family.name:gsub(" ", "")
-    -- Keep old /click macros working, including macros the addon cannot update.
-    family.previousOpener = "SpellstepOpen" .. family.name:gsub(" ", "")
-    family.legacyOpener = "TotemKeysOpen" .. family.name:gsub(" ", "")
+    family.opener = "SpellstepsOpen" .. family.name:gsub(" ", "")
     family.count = #(family.spells or family.items)
     slotCount = math.max(slotCount, family.count)
 end
@@ -105,7 +102,7 @@ for index = 1, slotCount do
 
     dropTarget:SetScript("OnReceiveDrag", function()
         if InCombatLockdown() then
-            print("SpellSteppes | Change slots after combat.")
+            print("Spellsteps | Change slots after combat.")
             return
         end
         local family = previewFamily or controller:GetAttribute("family")
@@ -129,10 +126,10 @@ for index = 1, slotCount do
         if not id then
             return
         end
-        SpellSteppesSlots[family] = SpellSteppesSlots[family] or {}
-        local slot = SpellSteppesSlots[family][index] or {}
+        SpellstepsSlots[family] = SpellstepsSlots[family] or {}
+        local slot = SpellstepsSlots[family][index] or {}
         slot[field] = id
-        SpellSteppesSlots[family][index] = slot
+        SpellstepsSlots[family][index] = slot
         ClearCursor()
         RefreshSpells()
         SyncMacros(false)
@@ -209,14 +206,14 @@ end
 
 function controller:UpdateMenu(familyIndex)
     familyIndex = previewFamily or familyIndex
-    if familyIndex == 0 or not SpellSteppesOptions or
-        (not previewFamily and not SpellSteppesOptions.showPopup) then
+    if familyIndex == 0 or not SpellstepsOptions or
+        (not previewFamily and not SpellstepsOptions.showPopup) then
         panel:Hide()
         return
     end
 
     local family = families[familyIndex]
-    LayoutPopup(SpellSteppesOptions.style, family.count)
+    LayoutPopup(SpellstepsOptions.style, family.count)
     title:SetText(class == "SHAMAN" and (family.name .. " Totems") or family.name)
     for index, row in ipairs(display) do
         row.frame:SetShown(index <= family.count)
@@ -249,7 +246,7 @@ controller:SetAttribute("ResetMenu", [[
     self:CallMethod("UpdateMenu", 0)
 ]])
 
-local cancel = CreateFrame("Button", "SpellSteppesCancel", UIParent, "SecureHandlerClickTemplate")
+local cancel = CreateFrame("Button", "SpellstepsCancel", UIParent, "SecureHandlerClickTemplate")
 cancel:RegisterForClicks("AnyUp")
 cancel:SetFrameRef("controller", controller)
 cancel:SetAttribute("_onclick", [[
@@ -264,8 +261,6 @@ local nativeActionBars = {
 
 local function ClearOpenerPressedState(family)
     local openerCommand = "/click " .. families[family].opener .. " LeftButton 0"
-    local previousCommand = "/click " .. families[family].previousOpener .. " LeftButton 0"
-    local legacyCommand = "/click " .. families[family].legacyOpener .. " LeftButton 0"
     for _, prefix in ipairs(nativeActionBars) do
         for slot = 1, 12 do
             local button = _G[prefix .. slot]
@@ -274,7 +269,7 @@ local function ClearOpenerPressedState(family)
                 if actionType == "macro" and macroID then
                     local body = GetMacroBody(macroID)
                     local firstLine = body and body:match("^[^\r\n]+")
-                    if firstLine == openerCommand or firstLine == previousCommand or firstLine == legacyCommand then
+                    if firstLine == openerCommand then
                         button:SetButtonState("NORMAL")
                     end
                 end
@@ -295,25 +290,23 @@ controller:SetAttribute("OpenMenu", [[
     self:ClearBindings()
     self:SetAttribute("family", family)
     for slot = 1, self:GetAttribute("count" .. family) do
-        self:SetBindingClick(true, tostring(slot), "SpellSteppesSlot" .. slot)
+        self:SetBindingClick(true, tostring(slot), "SpellstepsSlot" .. slot)
     end
-    self:SetBindingClick(true, "ESCAPE", "SpellSteppesCancel")
+    self:SetBindingClick(true, "ESCAPE", "SpellstepsCancel")
     self:CallMethod("ShowFamily", family)
 ]])
 
 for index, family in ipairs(families) do
     controller:SetAttribute("count" .. index, family.count)
-    for _, name in ipairs({ family.opener, family.previousOpener, family.legacyOpener }) do
-        local opener = CreateFrame("Button", name, UIParent, "SecureHandlerClickTemplate")
-        opener:RegisterForClicks("AnyUp")
-        opener:SetFrameRef("controller", controller)
-        opener:SetAttribute("family", index)
-        opener:SetAttribute("_onclick", [[
-            if not down then
-                self:GetFrameRef("controller"):RunAttribute("OpenMenu", self:GetAttribute("family"))
-            end
-        ]])
-    end
+    local opener = CreateFrame("Button", family.opener, UIParent, "SecureHandlerClickTemplate")
+    opener:RegisterForClicks("AnyUp")
+    opener:SetFrameRef("controller", controller)
+    opener:SetAttribute("family", index)
+    opener:SetAttribute("_onclick", [[
+        if not down then
+            self:GetFrameRef("controller"):RunAttribute("OpenMenu", self:GetAttribute("family"))
+        end
+    ]])
 end
 
 local routeClick = [[
@@ -332,7 +325,7 @@ local routeClick = [[
 ]]
 
 for index = 1, slotCount do
-    local button = CreateFrame("Button", "SpellSteppesSlot" .. index, UIParent, "SecureActionButtonTemplate")
+    local button = CreateFrame("Button", "SpellstepsSlot" .. index, UIParent, "SecureActionButtonTemplate")
     button:RegisterForClicks("AnyDown")
     button:SetAttribute("useOnKeyDown", true)
     button:SetAttribute("slot", index)
@@ -365,7 +358,7 @@ RefreshSpells = function()
 
     for familyIndex, family in ipairs(families) do
         family.slots = {}
-        local settings = SpellSteppesSlots[familyIndex] or {}
+        local settings = SpellstepsSlots[familyIndex] or {}
         for slot = 1, family.count do
             local choice = settings[slot] or {}
             local button = buttons[slot]
@@ -406,31 +399,17 @@ RefreshSpells = function()
     controller:UpdateMenu(controller:GetAttribute("family"))
 end
 
-local macroTag = "# SpellSteppes"
-local previousMacroTag = "# Spellstep"
-local legacyMacroTag = "# TotemKeys"
-local function WriteMacro(name, icon, commands, previousCommands, legacyCommands, create)
+local macroTag = "# Spellsteps"
+local function WriteMacro(name, icon, commands, create)
     local index = GetMacroIndexByName(name)
     local body = commands .. "\n" .. macroTag
     if #body > 255 then
         return false
     end
     icon = icon or 134400
-    if index == 0 then
-        local legacyIndex = GetMacroIndexByName("TK " .. name)
-        if legacyIndex > 0 then
-            local _, _, legacyBody = GetMacroInfo(legacyIndex)
-            if legacyBody == body or legacyBody == previousCommands .. "\n" .. previousMacroTag or
-                legacyBody == legacyCommands .. "\n" .. legacyMacroTag then
-                return not not EditMacro(legacyIndex, name, icon, body)
-            end
-        end
-    end
     if index > 0 then
         local _, currentIcon, currentBody = GetMacroInfo(index)
-        if not currentBody or (currentBody:sub(-(#macroTag + 1)) ~= "\n" .. macroTag and
-            currentBody:sub(-(#previousMacroTag + 1)) ~= "\n" .. previousMacroTag and
-            currentBody:sub(-(#legacyMacroTag + 1)) ~= "\n" .. legacyMacroTag) then
+        if not currentBody or currentBody:sub(-(#macroTag + 1)) ~= "\n" .. macroTag then
             return false
         end
         if currentIcon == icon and currentBody == body then
@@ -453,16 +432,14 @@ SyncMacros = function(createOpeners)
     for _, family in ipairs(families) do
         local name = family.name
         local commands = "/click " .. family.opener .. " LeftButton 0"
-        local previousCommands = "/click " .. family.previousOpener .. " LeftButton 0"
-        local legacyCommands = "/click " .. family.legacyOpener .. " LeftButton 0"
-        if not WriteMacro(name, family.slots[1].icon, commands, previousCommands, legacyCommands, createOpeners) then
+        if not WriteMacro(name, family.slots[1].icon, commands, createOpeners) then
             skipped = skipped + 1
         end
     end
     if skipped > 0 and createOpeners then
-        print("SpellSteppes | " .. skipped .. " macros skipped. Check free character macro slots and family macro name conflicts.")
+        print("Spellsteps | " .. skipped .. " macros skipped. Check free character macro slots and family macro name conflicts.")
     elseif createOpeners then
-        print("SpellSteppes | Macros ready in /macro under character-specific macros.")
+        print("Spellsteps | Macros ready in /macro under character-specific macros.")
     end
 end
 
@@ -485,12 +462,12 @@ local function AdminButton(text, x, y, width, action)
     return button
 end
 
-AdminText("SpellSteppes", 20, -16, "GameFontNormalLarge")
+AdminText("Spellsteps", 20, -16, "GameFontNormalLarge")
 AdminText("Action-bar macros", 20, -46)
 AdminText("Generate or refresh character-specific macros.", 20, -66, "GameFontHighlightSmall")
 local function GenerateMacros()
     if InCombatLockdown() then
-        print("SpellSteppes | Generate macros after combat.")
+        print("Spellsteps | Generate macros after combat.")
         return
     end
     SyncMacros(true)
@@ -502,15 +479,15 @@ local showPopup = CreateFrame("CheckButton", nil, admin, "UICheckButtonTemplate"
 showPopup:SetPoint("TOPLEFT", admin, "TOPLEFT", 16, -141)
 AdminText("Show popup when selecting a family", 49, -150, "GameFontHighlight")
 showPopup:SetScript("OnClick", function(self)
-    SpellSteppesOptions.showPopup = not not self:GetChecked()
+    SpellstepsOptions.showPopup = not not self:GetChecked()
     controller:UpdateMenu(controller:GetAttribute("family"))
 end)
 
 local styleButtons = {}
 local function UpdateSettings()
-    showPopup:SetChecked(SpellSteppesOptions.showPopup)
+    showPopup:SetChecked(SpellstepsOptions.showPopup)
     for style, button in pairs(styleButtons) do
-        button:SetEnabled(style ~= SpellSteppesOptions.style)
+        button:SetEnabled(style ~= SpellstepsOptions.style)
     end
     controller:UpdateMenu(controller:GetAttribute("family"))
 end
@@ -522,7 +499,7 @@ local styles = {
 }
 for index, style in ipairs(styles) do
     styleButtons[style.key] = AdminButton(style.label, 20 + (index - 1) * 122, -179, 116, function()
-        SpellSteppesOptions.style = style.key
+        SpellstepsOptions.style = style.key
         UpdateSettings()
     end)
 end
@@ -531,7 +508,7 @@ AdminText("Preview and edit slots", 20, -224)
 for index, family in ipairs(families) do
     AdminButton(family.name, 20 + (index - 1) * 94, -246, 88, function()
         if InCombatLockdown() or controller:GetAttribute("family") ~= 0 then
-            print("SpellSteppes | Close the active menu and leave combat to preview.")
+            print("Spellsteps | Close the active menu and leave combat to preview.")
             return
         end
         previewFamily = previewFamily ~= index and index or nil
@@ -545,13 +522,11 @@ admin:SetScript("OnHide", function()
     controller:UpdateMenu(controller:GetAttribute("family"))
 end)
 
-local settingsCategory = Settings.RegisterCanvasLayoutCategory(admin, "SpellSteppes")
+local settingsCategory = Settings.RegisterCanvasLayoutCategory(admin, "Spellsteps")
 Settings.RegisterAddOnCategory(settingsCategory)
 
-SLASH_SPELLSTEPPES1 = "/spellsteppes"
-SLASH_SPELLSTEPPES2 = "/spellstep"
-SLASH_SPELLSTEPPES3 = "/totemkeys"
-SlashCmdList.SPELLSTEPPES = function(input)
+SLASH_SPELLSTEPS1 = "/spellsteps"
+SlashCmdList.SPELLSTEPS = function(input)
     local command = input:match("^%s*(.-)%s*$"):lower()
     if command == "" then
         Settings.OpenToCategory(settingsCategory:GetID())
@@ -559,28 +534,28 @@ SlashCmdList.SPELLSTEPPES = function(input)
     end
     local family, index, iconID = command:match("^icon%s+(%d+)%s+(%d+)%s+(%d+)$")
     if command ~= "macros" and not family then
-        print("SpellSteppes | /spellsteppes macros creates the menu opener macros.")
-        print("SpellSteppes | /spellsteppes icon <family> <slot> <file ID or 0 to reset>")
+        print("Spellsteps | /spellsteps macros creates the menu opener macros.")
+        print("Spellsteps | /spellsteps icon <family> <slot> <file ID or 0 to reset>")
         return
     end
     if InCombatLockdown() then
-        print("SpellSteppes | Change settings after combat.")
+        print("Spellsteps | Change settings after combat.")
         return
     end
 
     if family then
         family, index, iconID = tonumber(family), tonumber(index), tonumber(iconID)
         if not families[family] or index < 1 or index > families[family].count then
-            print("SpellSteppes | That menu slot does not exist.")
+            print("Spellsteps | That menu slot does not exist.")
             return
         end
-        SpellSteppesSlots[family] = SpellSteppesSlots[family] or {}
-        local slot = SpellSteppesSlots[family][index] or {}
+        SpellstepsSlots[family] = SpellstepsSlots[family] or {}
+        local slot = SpellstepsSlots[family][index] or {}
         slot.iconID = iconID ~= 0 and iconID or nil
-        SpellSteppesSlots[family][index] = slot
+        SpellstepsSlots[family][index] = slot
         RefreshSpells()
         SyncMacros(false)
-        print("SpellSteppes | Icon updated.")
+        print("Spellsteps | Icon updated.")
     else
         GenerateMacros()
     end
@@ -596,16 +571,11 @@ if class == "ROGUE" then
 end
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
-        -- Migrate variables loaded from this addon's existing saved-variables file.
-        SpellSteppesSlots = SpellSteppesSlots or SpellstepSlots or TotemKeysSlots or {}
-        SpellSteppesOptions = SpellSteppesOptions or SpellstepOptions or TotemKeysOptions or { showPopup = true, style = "list" }
-        SpellstepSlots = nil
-        SpellstepOptions = nil
-        TotemKeysSlots = nil
-        TotemKeysOptions = nil
+        SpellstepsSlots = SpellstepsSlots or {}
+        SpellstepsOptions = SpellstepsOptions or { showPopup = true, style = "list" }
         RefreshSpells()
         SyncMacros(false)
-    elseif SpellSteppesSlots and (event ~= "PLAYER_REGEN_ENABLED" or refreshPending) then
+    elseif SpellstepsSlots and (event ~= "PLAYER_REGEN_ENABLED" or refreshPending) then
         RefreshSpells()
         if not refreshPending then
             SyncMacros(false)

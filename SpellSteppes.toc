@@ -1,7 +1,0 @@
-## Interface: 16001
-## Title: SpellSteppes
-## Notes: Two-key class ability menus for World of Warcraft: Forever.
-## Version: 1.0.0
-## SavedVariablesPerCharacter: SpellSteppesSlots, SpellSteppesOptions, SpellstepSlots, SpellstepOptions, TotemKeysSlots, TotemKeysOptions
-
-SpellSteppes.lua
