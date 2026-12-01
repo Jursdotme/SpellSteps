@@ -68,19 +68,65 @@ local RefreshSpells
 local SyncMacros
 local previewFamily
 
-local popupBackdrop = {
-    bgFile = "Interface/Buttons/WHITE8X8",
-    edgeFile = "Interface/Buttons/WHITE8X8",
-    edgeSize = 1,
+local backgroundTextures = {
+    flat = "Interface/Buttons/WHITE8X8",
+    tooltip = "Interface/Tooltips/UI-Tooltip-Background",
+    dialog = "Interface/DialogFrame/UI-DialogBox-Background",
+}
+
+local borderTextures = {
+    simple = { file = "Interface/Buttons/WHITE8X8", edgeSize = 1 },
+    tooltip = {
+        file = "Interface/Tooltips/UI-Tooltip-Border",
+        edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    },
+    dialog = {
+        file = "Interface/DialogFrame/UI-DialogBox-Border",
+        edgeSize = 16,
+        insets = { left = 4, right = 4, top = 4, bottom = 4 },
+    },
+}
+
+local function PopupBackdrop(backgroundKey, borderKey)
+    local border = borderTextures[borderKey] or borderTextures.simple
+    return {
+        bgFile = backgroundTextures[backgroundKey] or backgroundTextures.flat,
+        edgeFile = border.file,
+        edgeSize = border.edgeSize,
+        insets = border.insets,
+    }
+end
+
+local backgrounds = {
+    midnight = { 0.045, 0.055, 0.075 },
+    ocean = { 0.03, 0.12, 0.19 },
+    forest = { 0.04, 0.13, 0.09 },
+    ember = { 0.18, 0.075, 0.035 },
+}
+local backgroundNames = { "midnight", "ocean", "forest", "ember" }
+
+local strata = {
+    { key = "LOW", label = L.LayerLow },
+    { key = "MEDIUM", label = L.LayerMedium },
+    { key = "HIGH", label = L.LayerHigh },
+    { key = "DIALOG", label = L.LayerDialog },
+}
+local textureChoices = {
+    { key = "flat", label = L.Flat },
+    { key = "tooltip", label = L.Tooltip },
+    { key = "dialog", label = L.LayerDialog },
 }
 
 local panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 panel:SetSize(288, 172)
 panel:SetPoint("CENTER", UIParent, "CENTER", 0, -145)
 panel:SetFrameStrata("DIALOG")
-panel:SetBackdrop(popupBackdrop)
+panel:SetBackdrop(PopupBackdrop())
 panel:SetBackdropColor(0.045, 0.055, 0.075, 0.95)
 panel:SetBackdropBorderColor(0.32, 0.40, 0.50, 1)
+panel:SetMovable(true)
+panel:SetClampedToScreen(true)
 panel:Hide()
 
 local title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -89,6 +135,24 @@ title:SetPoint("TOPLEFT", 14, -11)
 local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint:SetPoint("TOPRIGHT", -14, -15)
 hint:SetText(L.Cancel)
+
+local dragHandle = CreateFrame("Button", nil, panel)
+dragHandle:SetPoint("TOPLEFT", panel, "TOPLEFT")
+dragHandle:SetPoint("TOPRIGHT", panel, "TOPRIGHT")
+dragHandle:SetHeight(26)
+dragHandle:RegisterForDrag("LeftButton")
+dragHandle:SetScript("OnDragStart", function()
+    if SpellstepsOptions and not SpellstepsOptions.locked and SpellstepsOptions.style ~= "overlay" then
+        panel:StartMoving()
+    end
+end)
+dragHandle:SetScript("OnDragStop", function()
+    panel:StopMovingOrSizing()
+    local _, _, _, x, y = panel:GetPoint(1)
+    if x and y and SpellstepsOptions then
+        SpellstepsOptions.x, SpellstepsOptions.y = x, y
+    end
+end)
 
 for index = 1, slotCount do
     local dropTarget = CreateFrame("Button", nil, panel)
@@ -162,41 +226,52 @@ local function LayoutPopup(style, count)
     end
 
     local list = style == "list"
+    local options = SpellstepsOptions
+    local background = backgrounds[options.background] or backgrounds.midnight
+    local spacing = options.spacing or 4
+    panel:SetFrameStrata(options.strata or "DIALOG")
+    panel:SetScale(style == "overlay" and 1 or (options.scale or 1))
     panel:ClearAllPoints()
     if style == "overlay" then
         -- Sample coordinates so the display never anchors to a protected bar.
         panel:SetBackdrop(nil)
         panel:SetAllPoints(UIParent)
     else
-        panel:SetBackdrop(popupBackdrop)
-        panel:SetBackdropColor(0.045, 0.055, 0.075, 0.95)
+        panel:SetBackdrop(PopupBackdrop(options.backgroundTexture, options.borderTexture))
+        panel:SetBackdropColor(background[1], background[2], background[3], options.opacity or 0.95)
         panel:SetBackdropBorderColor(0.32, 0.40, 0.50, 1)
-        local width = math.max(list and 288 or (20 + count * 48),
+        local width = math.max(list and 288 or (24 + count * 44 + (count - 1) * spacing),
             title:GetStringWidth() + hint:GetStringWidth() + 48)
-        panel:SetSize(width, list and (52 + count * 30) or 86)
-        panel:SetPoint("CENTER", UIParent, "CENTER", 0, -145)
+        panel:SetSize(width, list and (52 + count * (26 + spacing)) or 86)
+        panel:SetPoint("CENTER", UIParent, "CENTER", options.x or 0, options.y or -145)
     end
 
     title:SetShown(style ~= "overlay")
     hint:SetShown(style ~= "overlay")
+    dragHandle:EnableMouse(style ~= "overlay" and not options.locked)
     for index = 1, count do
         local row = display[index]
         row.frame:ClearAllPoints()
         row.icon:ClearAllPoints()
         row.number:ClearAllPoints()
+        row.border:ClearAllPoints()
         row.label:SetShown(list)
         -- The native button already supplies the border in overlay mode.
-        row.border:SetShown(style == "bar")
+        local showIconBorder = options.showBorder
+        if showIconBorder == nil then
+            showIconBorder = style == "bar"
+        end
+        row.border:SetShown(style ~= "overlay" and showIconBorder)
         row.frame:EnableMouse(style ~= "overlay" or previewFamily ~= nil)
         if style == "overlay" then
             local bounds = overlay[index]
             row.frame:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", bounds[1], bounds[2])
             row.frame:SetSize(bounds[3], bounds[4])
         elseif list then
-            row.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -28 - (index - 1) * 30)
+            row.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -28 - (index - 1) * (26 + spacing))
             row.frame:SetSize(272, 26)
         else
-            row.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (index - 1) * 48, -32)
+            row.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (index - 1) * (44 + spacing), -32)
             row.frame:SetSize(44, 44)
         end
 
@@ -204,9 +279,12 @@ local function LayoutPopup(style, count)
             row.icon:SetPoint("LEFT", row.frame, "LEFT", 24, 0)
             row.icon:SetSize(23, 23)
             row.number:SetPoint("LEFT", row.frame, "LEFT", 6, 0)
+            row.border:SetPoint("CENTER", row.icon)
+            row.border:SetSize(28, 28)
         else
             row.icon:SetPoint("TOPLEFT", row.frame, "TOPLEFT", 1, -1)
             row.icon:SetPoint("BOTTOMRIGHT", row.frame, "BOTTOMRIGHT", -1, 1)
+            row.border:SetPoint("CENTER", row.frame)
             row.border:SetSize(row.frame:GetWidth() * 1.55, row.frame:GetHeight() * 1.55)
             row.number:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -3, -3)
         end
@@ -453,6 +531,7 @@ SyncMacros = function(createOpeners)
 end
 
 local admin = CreateFrame("Frame")
+admin:SetSize(520, 620)
 admin:Hide()
 
 local function AdminText(text, x, y, template)
@@ -493,13 +572,57 @@ showPopup:SetScript("OnClick", function(self)
     controller:UpdateMenu(controller:GetAttribute("family"))
 end)
 
-local styleButtons = {}
+local styleButtons, backgroundButtons, backgroundTextureButtons = {}, {}, {}
+local borderTextureButtons, strataButtons = {}, {}
+local scaleSlider, spacingSlider, opacitySlider
+local scaleValue, spacingValue, opacityValue
+local lockedPosition, showBorder, resetPosition
+local settingsRefreshing = false
+
 local function UpdateSettings()
+    settingsRefreshing = true
+    local overlay = SpellstepsOptions.style == "overlay"
     showPopup:SetChecked(SpellstepsOptions.showPopup)
+    lockedPosition:SetChecked(SpellstepsOptions.locked)
+    lockedPosition:SetEnabled(not overlay)
+    resetPosition:SetEnabled(not overlay)
+    local iconBorder = SpellstepsOptions.showBorder
+    if iconBorder == nil then
+        iconBorder = SpellstepsOptions.style == "bar"
+    end
+    showBorder:SetChecked(iconBorder)
+    showBorder:SetEnabled(not overlay)
+    scaleSlider:SetValue(SpellstepsOptions.scale)
+    spacingSlider:SetValue(SpellstepsOptions.spacing)
+    opacitySlider:SetValue(SpellstepsOptions.opacity)
+    scaleValue:SetText(("%d%%"):format(SpellstepsOptions.scale * 100))
+    spacingValue:SetText(tostring(SpellstepsOptions.spacing))
+    opacityValue:SetText(("%d%%"):format(SpellstepsOptions.opacity * 100))
     for style, button in pairs(styleButtons) do
         button:SetEnabled(style ~= SpellstepsOptions.style)
     end
+    for color, button in pairs(backgroundButtons) do
+        button:SetEnabled(not overlay and color ~= SpellstepsOptions.background)
+        button:SetAlpha(overlay and 0.5 or 1)
+        button.check:SetShown(color == SpellstepsOptions.background)
+    end
+    for texture, button in pairs(backgroundTextureButtons) do
+        button:SetEnabled(not overlay and texture ~= SpellstepsOptions.backgroundTexture)
+    end
+    for texture, button in pairs(borderTextureButtons) do
+        button:SetEnabled(not overlay and texture ~= SpellstepsOptions.borderTexture)
+    end
+    for layer, button in pairs(strataButtons) do
+        button:SetEnabled(layer ~= SpellstepsOptions.strata)
+    end
+    scaleSlider:SetEnabled(not overlay)
+    spacingSlider:SetEnabled(not overlay)
+    opacitySlider:SetEnabled(not overlay)
+    scaleValue:SetAlpha(overlay and 0.5 or 1)
+    spacingValue:SetAlpha(overlay and 0.5 or 1)
+    opacityValue:SetAlpha(overlay and 0.5 or 1)
     controller:UpdateMenu(controller:GetAttribute("family"))
+    settingsRefreshing = false
 end
 
 local styles = {
@@ -509,17 +632,133 @@ local styles = {
 }
 local styleX = 20
 for _, style in ipairs(styles) do
+    local styleKey = style.key
     local button = AdminButton(style.label, styleX, -179, 116, function()
-        SpellstepsOptions.style = style.key
+        SpellstepsOptions.style = styleKey
         UpdateSettings()
     end)
-    styleButtons[style.key] = button
+    styleButtons[styleKey] = button
     styleX = styleX + button:GetWidth() + 6
 end
 
-AdminText(L.Preview, 20, -224)
+local function AdminSlider(text, x, y, width, minimum, maximum, step, formatValue, onChange)
+    AdminText(text, x, y)
+    local value = AdminText("", x + width - 48, y, "GameFontHighlight")
+    local slider = CreateFrame("Slider", nil, admin, "OptionsSliderTemplate")
+    slider:SetPoint("TOPLEFT", admin, "TOPLEFT", x, y - 14)
+    slider:SetSize(width, 16)
+    slider:SetMinMaxValues(minimum, maximum)
+    slider:SetValueStep(step)
+    slider:SetObeyStepOnDrag(true)
+    slider:SetScript("OnValueChanged", function(self, newValue)
+        local precision = step < 1 and 2 or 0
+        local rounded = tonumber(string.format("%." .. precision .. "f", newValue))
+        value:SetText(formatValue(rounded))
+        if not settingsRefreshing then
+            onChange(rounded)
+            controller:UpdateMenu(controller:GetAttribute("family"))
+        end
+    end)
+    return slider, value
+end
+
+scaleSlider, scaleValue = AdminSlider(L.Scale, 20, -218, 210, 0.7, 1.4, 0.05,
+    function(value) return ("%d%%"):format(value * 100) end,
+    function(value) SpellstepsOptions.scale = value end)
+spacingSlider, spacingValue = AdminSlider(L.Spacing, 270, -218, 210, 0, 12, 1,
+    function(value) return tostring(value) end,
+    function(value) SpellstepsOptions.spacing = value end)
+opacitySlider, opacityValue = AdminSlider(L.Opacity, 20, -283, 210, 0.25, 1, 0.05,
+    function(value) return ("%d%%"):format(value * 100) end,
+    function(value) SpellstepsOptions.opacity = value end)
+
+AdminText(L.Background, 270, -283)
+local colorX = 270
+for _, color in ipairs(backgroundNames) do
+    local colorKey = color
+    local background = backgrounds[colorKey]
+    local button = CreateFrame("Button", nil, admin, "BackdropTemplate")
+    button:SetSize(28, 26)
+    button:SetPoint("TOPLEFT", admin, "TOPLEFT", colorX, -302)
+    button:SetBackdrop({
+        bgFile = "Interface/Buttons/WHITE8X8",
+        edgeFile = "Interface/Buttons/WHITE8X8",
+        edgeSize = 1,
+    })
+    button:SetBackdropColor(background[1], background[2], background[3], 1)
+    button:SetBackdropBorderColor(0.7, 0.78, 0.9, 1)
+    local check = button:CreateTexture(nil, "OVERLAY")
+    check:SetTexture("Interface/Buttons/UI-CheckBox-Check")
+    check:SetPoint("CENTER")
+    check:SetSize(18, 18)
+    button:SetScript("OnEnter", function()
+        GameTooltip:SetOwner(button, "ANCHOR_TOP")
+        GameTooltip:SetText(L[colorKey:gsub("^%l", string.upper)])
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnClick", function()
+        SpellstepsOptions.background = colorKey
+        UpdateSettings()
+    end)
+    backgroundButtons[colorKey] = button
+    button.check = check
+    colorX = colorX + 34
+end
+
+AdminText(L.BackgroundTexture, 20, -340)
+AdminText(L.BorderTexture, 270, -340)
+local function AddTextureChoices(buttons, optionName, x)
+    for _, choice in ipairs(textureChoices) do
+        local textureKey, label = choice.key, choice.label
+        local button = AdminButton(label, x, -358, 78, function()
+            SpellstepsOptions[optionName] = textureKey
+            UpdateSettings()
+        end)
+        button.textureKind, button.textureKey = optionName, textureKey
+        buttons[textureKey] = button
+        x = x + button:GetWidth() + 6
+    end
+end
+AddTextureChoices(backgroundTextureButtons, "backgroundTexture", 20)
+AddTextureChoices(borderTextureButtons, "borderTexture", 270)
+
+lockedPosition = CreateFrame("CheckButton", nil, admin, "UICheckButtonTemplate")
+lockedPosition:SetPoint("TOPLEFT", admin, "TOPLEFT", 16, -398)
+AdminText(L.LockPosition, 49, -407, "GameFontHighlight")
+lockedPosition:SetScript("OnClick", function(self)
+    SpellstepsOptions.locked = not not self:GetChecked()
+    UpdateSettings()
+end)
+
+showBorder = CreateFrame("CheckButton", nil, admin, "UICheckButtonTemplate")
+showBorder:SetPoint("TOPLEFT", admin, "TOPLEFT", 350, -398)
+AdminText(L.Border, 383, -407, "GameFontHighlight")
+showBorder:SetScript("OnClick", function(self)
+    SpellstepsOptions.showBorder = not not self:GetChecked()
+    UpdateSettings()
+end)
+
+resetPosition = AdminButton(L.ResetPosition, 170, -398, 145, function()
+    SpellstepsOptions.x, SpellstepsOptions.y = 0, -145
+    controller:UpdateMenu(controller:GetAttribute("family"))
+end)
+
+AdminText(L.Layer, 20, -440)
+local strataX = 20
+for _, layer in ipairs(strata) do
+    local layerKey, layerLabel = layer.key, layer.label
+    local button = AdminButton(layerLabel, strataX, -458, 78, function()
+        SpellstepsOptions.strata = layerKey
+        UpdateSettings()
+    end)
+    strataButtons[layerKey] = button
+    strataX = strataX + button:GetWidth() + 6
+end
+
+AdminText(L.Preview, 20, -496)
 for index, family in ipairs(families) do
-    AdminButton(family.label, 20 + ((index - 1) % 2) * 200, -246 - math.floor((index - 1) / 2) * 30, 190, function()
+    AdminButton(family.label, 20 + ((index - 1) % 2) * 200, -518 - math.floor((index - 1) / 2) * 30, 190, function()
         if InCombatLockdown() or controller:GetAttribute("family") ~= 0 then
             print("Spellsteps | " .. L.PreviewUnavailable)
             return
@@ -585,8 +824,45 @@ end
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         SpellstepsSlots = SpellstepsSlots or {}
-        SpellstepsOptions = SpellstepsOptions or { showPopup = true, style = "list" }
+        SpellstepsOptions = SpellstepsOptions or {}
+        local defaults = {
+            showPopup = true, style = "list", scale = 1, spacing = 4,
+            opacity = 0.95, background = "midnight",
+            backgroundTexture = "flat", borderTexture = "simple",
+            locked = true, strata = "DIALOG", x = 0, y = -145,
+        }
+        for key, value in pairs(defaults) do
+            if SpellstepsOptions[key] == nil then
+                SpellstepsOptions[key] = value
+            end
+        end
+        if SpellstepsOptions.style ~= "list" and SpellstepsOptions.style ~= "bar" and
+            SpellstepsOptions.style ~= "overlay" then
+            SpellstepsOptions.style = "list"
+        end
+        if not backgrounds[SpellstepsOptions.background] then
+            SpellstepsOptions.background = "midnight"
+        end
+        if not backgroundTextures[SpellstepsOptions.backgroundTexture] then
+            SpellstepsOptions.backgroundTexture = "flat"
+        end
+        if not borderTextures[SpellstepsOptions.borderTexture] then
+            SpellstepsOptions.borderTexture = "simple"
+        end
+        local validStrata = { LOW = true, MEDIUM = true, HIGH = true, DIALOG = true }
+        if not validStrata[SpellstepsOptions.strata] then
+            SpellstepsOptions.strata = "DIALOG"
+        end
+        if type(SpellstepsOptions.scale) ~= "number" then SpellstepsOptions.scale = 1 end
+        if type(SpellstepsOptions.spacing) ~= "number" then SpellstepsOptions.spacing = 4 end
+        if type(SpellstepsOptions.opacity) ~= "number" then SpellstepsOptions.opacity = 0.95 end
+        if type(SpellstepsOptions.x) ~= "number" then SpellstepsOptions.x = 0 end
+        if type(SpellstepsOptions.y) ~= "number" then SpellstepsOptions.y = -145 end
+        SpellstepsOptions.scale = math.max(0.7, math.min(1.4, SpellstepsOptions.scale))
+        SpellstepsOptions.spacing = math.max(0, math.min(12, math.floor(SpellstepsOptions.spacing + 0.5)))
+        SpellstepsOptions.opacity = math.max(0.25, math.min(1, SpellstepsOptions.opacity))
         RefreshSpells()
+        UpdateSettings()
         SyncMacros(false)
     elseif SpellstepsSlots and (event ~= "PLAYER_REGEN_ENABLED" or refreshPending) then
         RefreshSpells()
