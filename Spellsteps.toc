@@ -1,7 +1,18 @@
 ## Interface: 16001
 ## Title: Spellsteps
 ## Notes: Two-key class ability menus for World of Warcraft: Forever.
+## Notes-deDE: Klassenfähigkeitsmenüs mit zwei Tasten für World of Warcraft: Forever.
+## Notes-frFR: Menus de techniques de classe à deux touches pour World of Warcraft: Forever.
+## Notes-esES: Menús de habilidades de clase con dos teclas para World of Warcraft: Forever.
+## Notes-esMX: Menús de habilidades de clase con dos teclas para World of Warcraft: Forever.
+## Notes-itIT: Menu delle abilità di classe a due tasti per World of Warcraft: Forever.
+## Notes-ptBR: Menus de habilidades de classe com duas teclas para World of Warcraft: Forever.
+## Notes-ruRU: Меню способностей класса с управлением двумя клавишами для World of Warcraft: Forever.
+## Notes-koKR: World of Warcraft: Forever를 위한 두 키 직업 능력 메뉴.
+## Notes-zhCN: World of Warcraft: Forever 的双键职业技能菜单。
+## Notes-zhTW: World of Warcraft: Forever 的雙鍵職業技能選單。
 ## Version: 1.0.0
 ## SavedVariablesPerCharacter: SpellstepsSlots, SpellstepsOptions
 
+Localization.lua
 Spellsteps.lua

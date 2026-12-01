@@ -1,3 +1,5 @@
+local _, addon = ...
+local L = addon.L
 local _, class = UnitClass("player")
 local function ClassMenus()
     if class == "SHAMAN" then
@@ -52,6 +54,8 @@ end
 local slotCount = 0
 for _, family in ipairs(families) do
     family.opener = "SpellstepsOpen" .. family.name:gsub(" ", "")
+    family.label = L[family.name:gsub(" ", "")]
+    family.title = class == "SHAMAN" and L[family.name .. "Totems"] or family.label
     family.count = #(family.spells or family.items)
     slotCount = math.max(slotCount, family.count)
 end
@@ -84,7 +88,7 @@ title:SetPoint("TOPLEFT", 14, -11)
 
 local hint = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 hint:SetPoint("TOPRIGHT", -14, -15)
-hint:SetText("Esc to cancel")
+hint:SetText(L.Cancel)
 
 for index = 1, slotCount do
     local dropTarget = CreateFrame("Button", nil, panel)
@@ -96,13 +100,16 @@ for index = 1, slotCount do
     number:SetText(index)
     local label = dropTarget:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    label:SetWidth(200)
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(false)
     display[index] = {
         frame = dropTarget, icon = icon, label = label, border = border, number = number,
     }
 
     dropTarget:SetScript("OnReceiveDrag", function()
         if InCombatLockdown() then
-            print("Spellsteps | Change slots after combat.")
+            print("Spellsteps | " .. L.ChangeSlots)
             return
         end
         local family = previewFamily or controller:GetAttribute("family")
@@ -164,7 +171,9 @@ local function LayoutPopup(style, count)
         panel:SetBackdrop(popupBackdrop)
         panel:SetBackdropColor(0.045, 0.055, 0.075, 0.95)
         panel:SetBackdropBorderColor(0.32, 0.40, 0.50, 1)
-        panel:SetSize(list and 288 or (20 + count * 48), list and (52 + count * 30) or 86)
+        local width = math.max(list and 288 or (20 + count * 48),
+            title:GetStringWidth() + hint:GetStringWidth() + 48)
+        panel:SetSize(width, list and (52 + count * 30) or 86)
         panel:SetPoint("CENTER", UIParent, "CENTER", 0, -145)
     end
 
@@ -213,8 +222,8 @@ function controller:UpdateMenu(familyIndex)
     end
 
     local family = families[familyIndex]
+    title:SetText(family.title)
     LayoutPopup(SpellstepsOptions.style, family.count)
-    title:SetText(class == "SHAMAN" and (family.name .. " Totems") or family.name)
     for index, row in ipairs(display) do
         row.frame:SetShown(index <= family.count)
     end
@@ -377,7 +386,7 @@ RefreshSpells = function()
                 local known = C_Item.GetItemCount(itemID) > 0
                 family.slots[slot] = {
                     icon = choice.iconID or C_Item.GetItemIconByID(itemID),
-                    label = C_Item.GetItemNameByID(itemID) or "Poison",
+                    label = C_Item.GetItemNameByID(itemID) or L.Poison,
                     known = known,
                 }
                 button:SetAttribute("item" .. familyIndex, known and ("item:" .. itemID) or nil)
@@ -388,7 +397,7 @@ RefreshSpells = function()
                 local known = name and knownNames[name]
                 family.slots[slot] = {
                     icon = choice.iconID or (spell and spell.iconID),
-                    label = name or "Unavailable",
+                    label = name or L.Unavailable,
                     known = known,
                 }
                 button:SetAttribute("family" .. familyIndex, known and name or nil)
@@ -437,9 +446,9 @@ SyncMacros = function(createOpeners)
         end
     end
     if skipped > 0 and createOpeners then
-        print("Spellsteps | " .. skipped .. " macros skipped. Check free character macro slots and family macro name conflicts.")
+        print("Spellsteps | " .. L.MacrosSkipped:format(skipped))
     elseif createOpeners then
-        print("Spellsteps | Macros ready in /macro under character-specific macros.")
+        print("Spellsteps | " .. L.MacrosReady)
     end
 end
 
@@ -458,26 +467,27 @@ local function AdminButton(text, x, y, width, action)
     button:SetSize(width, 24)
     button:SetPoint("TOPLEFT", admin, "TOPLEFT", x, y)
     button:SetText(text)
+    button:SetWidth(math.max(width, button:GetFontString():GetStringWidth() + 24))
     button:SetScript("OnClick", action)
     return button
 end
 
 AdminText("Spellsteps", 20, -16, "GameFontNormalLarge")
-AdminText("Action-bar macros", 20, -46)
-AdminText("Generate or refresh character-specific macros.", 20, -66, "GameFontHighlightSmall")
+AdminText(L.ActionBarMacros, 20, -46)
+AdminText(L.MacroDescription, 20, -66, "GameFontHighlightSmall")
 local function GenerateMacros()
     if InCombatLockdown() then
-        print("Spellsteps | Generate macros after combat.")
+        print("Spellsteps | " .. L.GenerateAfterCombat)
         return
     end
     SyncMacros(true)
 end
-AdminButton("Generate family macros", 20, -84, 164, GenerateMacros)
+AdminButton(L.GenerateMacros, 20, -84, 164, GenerateMacros)
 
-AdminText("Ability popup", 20, -124)
+AdminText(L.AbilityPopup, 20, -124)
 local showPopup = CreateFrame("CheckButton", nil, admin, "UICheckButtonTemplate")
 showPopup:SetPoint("TOPLEFT", admin, "TOPLEFT", 16, -141)
-AdminText("Show popup when selecting a family", 49, -150, "GameFontHighlight")
+AdminText(L.ShowPopup, 49, -150, "GameFontHighlight")
 showPopup:SetScript("OnClick", function(self)
     SpellstepsOptions.showPopup = not not self:GetChecked()
     controller:UpdateMenu(controller:GetAttribute("family"))
@@ -493,22 +503,25 @@ local function UpdateSettings()
 end
 
 local styles = {
-    { key = "list", label = "List" },
-    { key = "bar", label = "Action bar" },
-    { key = "overlay", label = "Overlay bar 1" },
+    { key = "list", label = L.List },
+    { key = "bar", label = L.ActionBar },
+    { key = "overlay", label = L.Overlay },
 }
-for index, style in ipairs(styles) do
-    styleButtons[style.key] = AdminButton(style.label, 20 + (index - 1) * 122, -179, 116, function()
+local styleX = 20
+for _, style in ipairs(styles) do
+    local button = AdminButton(style.label, styleX, -179, 116, function()
         SpellstepsOptions.style = style.key
         UpdateSettings()
     end)
+    styleButtons[style.key] = button
+    styleX = styleX + button:GetWidth() + 6
 end
 
-AdminText("Preview and edit slots", 20, -224)
+AdminText(L.Preview, 20, -224)
 for index, family in ipairs(families) do
-    AdminButton(family.name, 20 + (index - 1) * 94, -246, 88, function()
+    AdminButton(family.label, 20 + ((index - 1) % 2) * 200, -246 - math.floor((index - 1) / 2) * 30, 190, function()
         if InCombatLockdown() or controller:GetAttribute("family") ~= 0 then
-            print("Spellsteps | Close the active menu and leave combat to preview.")
+            print("Spellsteps | " .. L.PreviewUnavailable)
             return
         end
         previewFamily = previewFamily ~= index and index or nil
@@ -534,19 +547,19 @@ SlashCmdList.SPELLSTEPS = function(input)
     end
     local family, index, iconID = command:match("^icon%s+(%d+)%s+(%d+)%s+(%d+)$")
     if command ~= "macros" and not family then
-        print("Spellsteps | /spellsteps macros creates the menu opener macros.")
-        print("Spellsteps | /spellsteps icon <family> <slot> <file ID or 0 to reset>")
+        print("Spellsteps | " .. L.MacroHelp)
+        print("Spellsteps | " .. L.IconHelp)
         return
     end
     if InCombatLockdown() then
-        print("Spellsteps | Change settings after combat.")
+        print("Spellsteps | " .. L.ChangeSettings)
         return
     end
 
     if family then
         family, index, iconID = tonumber(family), tonumber(index), tonumber(iconID)
         if not families[family] or index < 1 or index > families[family].count then
-            print("Spellsteps | That menu slot does not exist.")
+            print("Spellsteps | " .. L.InvalidSlot)
             return
         end
         SpellstepsSlots[family] = SpellstepsSlots[family] or {}
@@ -555,7 +568,7 @@ SlashCmdList.SPELLSTEPS = function(input)
         SpellstepsSlots[family][index] = slot
         RefreshSpells()
         SyncMacros(false)
-        print("Spellsteps | Icon updated.")
+        print("Spellsteps | " .. L.IconUpdated)
     else
         GenerateMacros()
     end
