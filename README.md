@@ -3,13 +3,22 @@
 Spellsteps provides two-key ability menus for supported classes in World of Warcraft: Forever.
 Use `/spellsteps` to open its settings and create character-specific menu macros.
 
-The ability popup can be resized, spaced, recolored, and given a custom
-background texture and opacity. Its border texture is configurable too. Unlock
-its position in settings to drag it by the title bar; lock it again to prevent
-accidental movement, or use **Reset position** to restore its default location.
-Icon borders and the popup's rendering layer are also configurable. Scale,
-spacing, and position apply to the list and action-bar layouts; the overlay
-layout follows the native action bar.
+`/spellsteps` opens a settings window with a live preview of the popup and four tabs:
+
+- **Layout** – list, action-bar or overlay style; icon size, icon spacing and
+  container padding; icon borders; position lock and **Reset position**; rendering layer.
+- **Appearance** – background and border textures from any
+  [LibSharedMedia](https://www.curseforge.com/wow/addons/libsharedmedia-3-0)
+  source (the bundled library lets other addons' media appear here), background
+  and border colors with opacity, and border size.
+- **Header** – show or hide the title and the "Esc to cancel" hint independently,
+  each with its own size and color.
+- **Slots** – drop a spell (or poison) from your spellbook or bags onto a slot to
+  replace it, override its icon with a file ID, or reset it.
+
+Unlock the position to drag the popup by any empty part of its window. Size,
+spacing, padding, border and header options apply to the list and action-bar
+layouts; the overlay layout follows the native action bar.
 
 The interface follows the game client language: English, French, German, Italian,
 Spanish (Spain and Mexico), Brazilian Portuguese, Russian, Korean, and Simplified

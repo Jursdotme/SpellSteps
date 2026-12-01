@@ -21,7 +21,11 @@ for _, locale in ipairs(locales) do
             frames[#frames + 1] = result
             return result
         end
-        function frameMethods:CreateFontString() return frame() end
+        function frameMethods:CreateFontString()
+            local fontString = frame()
+            fontString.parent = self
+            return fontString
+        end
         function frameMethods:CreateTexture() return frame() end
         function frameMethods:SetText(text) self.text = text end
         function frameMethods:GetStringWidth() return #(rawget(self, "text") or "") * 5 end
@@ -60,10 +64,43 @@ for _, locale in ipairs(locales) do
         function frameMethods:SetShown(shown) self.shown = shown end
         function frameMethods:Show() self.shown = true end
         function frameMethods:Hide() self.shown = false end
+        function frameMethods:IsShown() return rawget(self, "shown") end
+        function frameMethods:GetThumbTexture() return frame() end
+        function frameMethods:GetHighlightTexture() return frame() end
+
+        local cursor
+        local colorInfo
+        LibStub = function()
+            return {
+                Register = function() end,
+                Fetch = function(_, _, name) return "Interface\\" .. tostring(name) end,
+                List = function() return { "Solid" } end,
+            }
+        end
+        ColorPickerFrame = {
+            SetupColorPickerAndShow = function(_, info) colorInfo = info end,
+            GetColorRGB = function() return 0.2, 0.3, 0.4 end,
+            GetColorAlpha = function() return 0.5 end,
+        }
+        GetCursorInfo = function()
+            if cursor then return unpackValues(cursor) end
+        end
+        ClearCursor = function() cursor = nil end
+        tinsert = table.insert
+        UISpecialFrames = {}
 
         UIParent = frame()
         GameTooltip = frame()
-        CreateFrame = function(_, name) return frame(name) end
+        CreateFrame = function(_, name, parent)
+            local created = frame(name)
+            if parent then
+                parent.children = parent.children or {}
+                parent.children[#parent.children + 1] = created
+            end
+            return created
+        end
+        function frameMethods:GetChildren() return unpackValues(rawget(self, "children") or {}) end
+        function frameMethods:EnableMouse(enabled) self.mouse = enabled end
         GetLocale = function() return locale end
         UnitClass = function() return "localized class", class end
         UnitFactionGroup = function() return "Alliance" end
@@ -121,6 +158,7 @@ for _, locale in ipairs(locales) do
         if locale == "deDE" then assert(addon.L.Earth == "Erde") end
         if locale == "zhCN" then assert(addon.L.Earth == "大地") end
         assert(loadfile("Spellsteps.lua"))("Spellsteps", addon)
+        assert(loadfile("Config.lua"))("Spellsteps", addon)
         if locale ~= "enUS" then
             for _, name in ipairs(expectedMacros[class]) do
                 macros[#macros + 1] = {
@@ -136,75 +174,82 @@ for _, locale in ipairs(locales) do
         end
         assert(events, locale .. " " .. class .. ": event frame missing")
         events.scripts.OnEvent(events, "PLAYER_LOGIN")
-        assert(SpellstepsOptions.scale == 1 and SpellstepsOptions.spacing == 4)
-        assert(SpellstepsOptions.backgroundTexture == "flat" and SpellstepsOptions.borderTexture == "simple")
-        local scaleControl, spacingControl, opacityControl
-        for _, f in ipairs(frames) do
-            if f.minimum == 0.7 then scaleControl = f end
-            if f.minimum == 0 then spacingControl = f end
-            if f.minimum == 0.25 then opacityControl = f end
-        end
-        assert(scaleControl and spacingControl and opacityControl)
-        scaleControl:SetValue(1.25)
-        spacingControl:SetValue(8)
-        opacityControl:SetValue(0.55)
-        assert(SpellstepsOptions.scale == 1.25 and SpellstepsOptions.spacing == 8)
-        assert(SpellstepsOptions.opacity == 0.55)
-        for _, f in ipairs(frames) do
-            if f.textureKind == "backgroundTexture" and f.textureKey == "dialog" then
-                f.scripts.OnClick(f)
-            elseif f.textureKind == "borderTexture" and f.textureKey == "tooltip" then
-                f.scripts.OnClick(f)
-            end
-        end
-        assert(SpellstepsOptions.backgroundTexture == "dialog")
-        assert(SpellstepsOptions.borderTexture == "tooltip")
-        local dragHandle, lockControl
-        for _, f in ipairs(frames) do
-            if f.scripts.OnDragStart and f.scripts.OnDragStop then dragHandle = f end
-            if f.point and f.point[4] == 16 and f.point[5] == -398 and f.scripts.OnClick then
-                lockControl = f
-            end
-        end
-        assert(dragHandle and lockControl)
-        dragHandle.scripts.OnDragStart(dragHandle)
-        assert(movingFrames == 0)
-        lockControl:SetChecked(false)
-        lockControl.scripts.OnClick(lockControl)
-        assert(not SpellstepsOptions.locked)
-        dragHandle.scripts.OnDragStart(dragHandle)
-        assert(movingFrames == 1)
-        dragHandle.scripts.OnDragStop(dragHandle)
-        assert(SpellstepsOptions.x == 55 and SpellstepsOptions.y == 66)
-        lockControl:SetChecked(true)
-        lockControl.scripts.OnClick(lockControl)
-        for _, f in ipairs(frames) do
-            if f.text == addon.L.LayerHigh and f.scripts.OnClick then
-                f.scripts.OnClick(f)
-                break
-            end
-        end
-        assert(SpellstepsOptions.strata == "HIGH")
-        SpellstepsOptions.x, SpellstepsOptions.y = 88, 32
-        for _, f in ipairs(frames) do
-            if f.text == addon.L.ResetPosition and f.scripts.OnClick then
-                f.scripts.OnClick(f)
-                break
-            end
-        end
-        assert(SpellstepsOptions.x == 0 and SpellstepsOptions.y == -145)
-        local function clickSettingsButton(text)
+        local defaults = addon.defaults
+        assert(SpellstepsOptions.iconSize == 32 and SpellstepsOptions.spacing == 4 and SpellstepsOptions.padding == 10)
+        assert(SpellstepsOptions.bgTexture == "Solid" and SpellstepsOptions.edgeTexture == "Solid")
+        assert(SpellstepsOptions.scale == nil and SpellstepsOptions.showTitle and SpellstepsOptions.showHint)
+        local legacy = { scale = 1.5, background = "ocean", opacity = 0.5 }
+        addon.NormalizeOptions(legacy)
+        assert(legacy.iconSize == 48 and legacy.bgColor[4] == 0.5 and legacy.scale == nil and legacy.background == nil)
+        local broken = { iconSize = 999, bgColor = "red", style = "weird" }
+        addon.NormalizeOptions(broken)
+        assert(broken.iconSize == 64 and broken.style == "list" and #broken.bgColor == 4)
+
+        SlashCmdList.SPELLSTEPS("")
+        assert(SpellstepsConfig.shown, "config window should open")
+        local function findSlider(minimum, maximum)
             for _, f in ipairs(frames) do
-                if f.text == text and f.scripts.OnClick then
-                    f.scripts.OnClick(f)
+                if f.minimum == minimum and f.maximum == maximum then return f end
+            end
+        end
+        local iconSizeSlider, spacingSlider = findSlider(16, 64), findSlider(0, 24)
+        local paddingSlider, titleSlider = findSlider(0, 32), findSlider(8, 28)
+        assert(iconSizeSlider and spacingSlider and paddingSlider and titleSlider)
+        iconSizeSlider:SetValue(40)
+        spacingSlider:SetValue(8)
+        paddingSlider:SetValue(14)
+        titleSlider:SetValue(20)
+        assert(SpellstepsOptions.iconSize == 40 and SpellstepsOptions.spacing == 8)
+        assert(SpellstepsOptions.padding == 14 and SpellstepsOptions.titleSize == 20)
+
+        local function clickButton(text)
+            for _, f in ipairs(frames) do
+                if f.text == text and f.parent and f.parent.scripts.OnClick then
+                    f.parent.scripts.OnClick(f.parent)
                     return true
                 end
             end
             return false
         end
-        assert(clickSettingsButton(addon.L.List) and SpellstepsOptions.style == "list")
-        assert(clickSettingsButton(addon.L.ActionBar) and SpellstepsOptions.style == "bar")
-        assert(clickSettingsButton(addon.L.Overlay) and SpellstepsOptions.style == "overlay")
+        assert(clickButton(addon.L.ShowTitle) and not SpellstepsOptions.showTitle)
+        assert(clickButton(addon.L.ShowTitle) and SpellstepsOptions.showTitle)
+        assert(clickButton(addon.L.ShowHint) and not SpellstepsOptions.showHint)
+        assert(clickButton(addon.L.ShowHint) and SpellstepsOptions.showHint)
+
+        local swatch
+        for _, f in ipairs(frames) do
+            if f.width == 56 and f.scripts.OnClick then swatch = f break end
+        end
+        assert(swatch)
+        swatch.scripts.OnClick(swatch)
+        colorInfo.swatchFunc()
+        local color = SpellstepsOptions.bgColor
+        assert(color[1] == 0.2 and color[2] == 0.3 and color[3] == 0.4 and color[4] == 0.5)
+        colorInfo.cancelFunc()
+        assert(SpellstepsOptions.bgColor[4] == defaults.bgColor[4])
+
+        local dragHandle
+        for _, f in ipairs(frames) do
+            if f.scripts.OnDragStart and f.scripts.OnDragStop then dragHandle = f break end
+        end
+        assert(dragHandle)
+        dragHandle.scripts.OnDragStart(dragHandle)
+        assert(movingFrames == 0)
+        assert(clickButton(addon.L.LockPosition) and not SpellstepsOptions.locked)
+        dragHandle.scripts.OnDragStart(dragHandle)
+        assert(movingFrames == 1)
+        dragHandle.scripts.OnDragStop(dragHandle)
+        assert(SpellstepsOptions.x == 55 and SpellstepsOptions.y == 66)
+        assert(clickButton(addon.L.LockPosition) and SpellstepsOptions.locked)
+        assert(clickButton(addon.L.LayerHigh) and SpellstepsOptions.strata == "HIGH")
+        assert(clickButton(addon.L.ResetPosition))
+        assert(SpellstepsOptions.x == 0 and SpellstepsOptions.y == -145)
+        assert(clickButton(addon.L.List) and SpellstepsOptions.style == "list")
+        assert(clickButton(addon.L.ActionBar) and SpellstepsOptions.style == "bar")
+        assert(clickButton(addon.L.Overlay) and SpellstepsOptions.style == "overlay")
+        assert(iconSizeSlider.mouse == false and swatch.mouse == false, "overlay should disable child controls")
+        assert(clickButton(addon.L.List) and SpellstepsOptions.style == "list")
+        assert(iconSizeSlider.mouse == true and swatch.mouse == true)
         if locale ~= "enUS" then
             for _, macro in ipairs(macros) do assert(macro.icon == 123) end
         end
@@ -221,18 +266,28 @@ for _, locale in ipairs(locales) do
         else
             assert(SpellstepsSlot1:GetAttribute("item1"):match("^item:%d+$"))
         end
-        local preview
+        local slotDrop
         for _, f in ipairs(frames) do
-            if f.text == addon.L[expectedMacros[class][1]:gsub(" ", "")] and f.scripts.OnClick then
-                preview = f
-            end
+            if f.scripts.OnReceiveDrag then slotDrop = f break end
         end
-        assert(preview, locale .. " " .. class .. ": missing localized preview")
-        preview.scripts.OnClick(preview)
+        assert(slotDrop, locale .. " " .. class .. ": missing slot drop target")
+        local expectedField, expectedID
+        if class == "ROGUE" then
+            cursor, expectedField, expectedID = { "item", 8928 }, "itemID", 8928
+        else
+            cursor, expectedField, expectedID = { "spell", 1, "spell", 999, 999 }, "spellID", 999
+        end
+        slotDrop.scripts.OnReceiveDrag(slotDrop)
+        assert(SpellstepsSlots[1][1][expectedField] == expectedID and cursor == nil)
+        assert(addon.ResetSlot(1, 1) and SpellstepsSlots[1][1] == nil)
+        cursor = { "item", 1 }
+        slotDrop.scripts.OnReceiveDrag(slotDrop)
+        assert(SpellstepsSlots[1][1] == nil)
+        cursor = nil
         SlashCmdList.SPELLSTEPS("icon 1 1 42")
         assert(SpellstepsSlots[1][1].iconID == 42)
         SlashCmdList.SPELLSTEPS("icon 1 1 0")
-        assert(SpellstepsSlots[1][1].iconID == nil)
+        assert(SpellstepsSlots[1][1] == nil)
         assert(#messages > 0)
         macros[1].body = "user macro"
         events.scripts.OnEvent(events, "SPELLS_CHANGED")

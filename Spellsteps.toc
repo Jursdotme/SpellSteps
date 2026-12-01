@@ -14,5 +14,10 @@
 ## Version: 1.0.0
 ## SavedVariablesPerCharacter: SpellstepsSlots, SpellstepsOptions
 
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibSharedMedia-3.0\lib.xml
+
 Localization.lua
 Spellsteps.lua
+Config.lua
