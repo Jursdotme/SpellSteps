@@ -170,6 +170,7 @@ function addon.NormalizeOptions(options)
         options.minimap = {
             hide = options.showMinimap == false,
             minimapPos = type(options.minimapAngle) == "number" and options.minimapAngle or 215,
+            showInCompartment = true,
         }
     end
     options.minimap.hide = not not options.minimap.hide

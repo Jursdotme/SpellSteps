@@ -40,7 +40,7 @@ local L = {
     SlotsHintPoison = "Drop a poison from your bags onto a slot to replace it.",
     OverlayNote = "The overlay style draws on top of action bar 1 and ignores size, spacing, padding, border and header options.",
     PreviewTitle = "Preview",
-    ShowMinimap = "Show minimap button", MinimapHint = "Click to open settings. Drag to move.",
+    ShowAddonsMenu = "Show in Addons menu", ShowMinimap = "Show minimap button", MinimapHint = "Click to open settings. Drag to move.",
     LayerLow = "Low", LayerMedium = "Medium", LayerHigh = "High", LayerDialog = "Dialog",
 }
 
@@ -84,7 +84,7 @@ local translations = {
         SlotsHintPoison = "Ziehe ein Gift aus deinen Taschen auf einen Platz, um es zu ersetzen.",
         OverlayNote = "Der Überlagerungsstil wird über Leiste 1 gezeichnet und ignoriert Größe, Abstand, Innenabstand, Rahmen und Kopfzeile.",
         PreviewTitle = "Vorschau",
-        ShowMinimap = "Minimap-Schaltfläche anzeigen", MinimapHint = "Klicken, um die Einstellungen zu öffnen. Ziehen zum Verschieben.",
+        ShowAddonsMenu = "Im Addon-Menü anzeigen", ShowMinimap = "Minimap-Schaltfläche anzeigen", MinimapHint = "Klicken, um die Einstellungen zu öffnen. Ziehen zum Verschieben.",
         LayerLow = "Niedrig", LayerMedium = "Mittel", LayerHigh = "Hoch", LayerDialog = "Dialog",
     },
     frFR = {
@@ -125,7 +125,7 @@ local translations = {
         SlotsHintPoison = "Déposez un poison de vos sacs sur un emplacement pour le remplacer.",
         OverlayNote = "Le style Superposition s'affiche sur la barre 1 et ignore la taille, l'espacement, la marge, la bordure et l'en-tête.",
         PreviewTitle = "Aperçu",
-        ShowMinimap = "Afficher le bouton de la minicarte", MinimapHint = "Cliquez pour ouvrir les réglages. Faites glisser pour déplacer.",
+        ShowAddonsMenu = "Afficher dans le menu des addons", ShowMinimap = "Afficher le bouton de la minicarte", MinimapHint = "Cliquez pour ouvrir les réglages. Faites glisser pour déplacer.",
         LayerLow = "Bas", LayerMedium = "Moyen", LayerHigh = "Haut", LayerDialog = "Dialogue",
     },
     esES = {
@@ -166,7 +166,7 @@ local translations = {
         SlotsHintPoison = "Suelta un veneno de tus bolsas sobre una casilla para reemplazarlo.",
         OverlayNote = "El estilo superpuesto se dibuja sobre la barra 1 e ignora tamaño, espaciado, margen, borde y encabezado.",
         PreviewTitle = "Vista previa",
-        ShowMinimap = "Mostrar botón del minimapa", MinimapHint = "Haz clic para abrir los ajustes. Arrastra para mover.",
+        ShowAddonsMenu = "Mostrar en el menú de addons", ShowMinimap = "Mostrar botón del minimapa", MinimapHint = "Haz clic para abrir los ajustes. Arrastra para mover.",
         LayerLow = "Bajo", LayerMedium = "Medio", LayerHigh = "Alto", LayerDialog = "Diálogo",
     },
     itIT = {
@@ -207,7 +207,7 @@ local translations = {
         SlotsHintPoison = "Trascina un veleno dalle borse su uno slot per sostituirlo.",
         OverlayNote = "Lo stile sovrapposto viene disegnato sulla barra 1 e ignora dimensione, spaziatura, margine, bordo e intestazione.",
         PreviewTitle = "Anteprima",
-        ShowMinimap = "Mostra pulsante minimappa", MinimapHint = "Clic per aprire le impostazioni. Trascina per spostare.",
+        ShowAddonsMenu = "Mostra nel menu degli addon", ShowMinimap = "Mostra pulsante minimappa", MinimapHint = "Clic per aprire le impostazioni. Trascina per spostare.",
         LayerLow = "Basso", LayerMedium = "Medio", LayerHigh = "Alto", LayerDialog = "Dialogo",
     },
     ptBR = {
@@ -248,7 +248,7 @@ local translations = {
         SlotsHintPoison = "Solte um veneno das suas bolsas em um espaço para substituí-lo.",
         OverlayNote = "O estilo sobreposto é desenhado sobre a barra 1 e ignora tamanho, espaçamento, margem, borda e cabeçalho.",
         PreviewTitle = "Prévia",
-        ShowMinimap = "Mostrar botão do minimapa", MinimapHint = "Clique para abrir as configurações. Arraste para mover.",
+        ShowAddonsMenu = "Mostrar no menu de addons", ShowMinimap = "Mostrar botão do minimapa", MinimapHint = "Clique para abrir as configurações. Arraste para mover.",
         LayerLow = "Baixo", LayerMedium = "Médio", LayerHigh = "Alto", LayerDialog = "Diálogo",
     },
     ruRU = {
@@ -289,7 +289,7 @@ local translations = {
         SlotsHintPoison = "Перетащите яд из сумок на ячейку, чтобы заменить его.",
         OverlayNote = "Стиль наложения рисуется поверх панели 1 и игнорирует размер, интервал, отступ, рамку и заголовок.",
         PreviewTitle = "Просмотр",
-        ShowMinimap = "Показывать кнопку у миникарты", MinimapHint = "Щёлкните, чтобы открыть настройки. Перетащите, чтобы переместить.",
+        ShowAddonsMenu = "Показывать в меню аддонов", ShowMinimap = "Показывать кнопку у миникарты", MinimapHint = "Щёлкните, чтобы открыть настройки. Перетащите, чтобы переместить.",
         LayerLow = "Низкий", LayerMedium = "Средний", LayerHigh = "Высокий", LayerDialog = "Диалог",
     },
     koKR = {
@@ -330,7 +330,7 @@ local translations = {
         SlotsHintPoison = "가방의 독을 슬롯에 끌어다 놓아 바꿉니다.",
         OverlayNote = "겹침 스타일은 행동 단축바 1 위에 그려지며 크기, 간격, 여백, 테두리, 머리글 설정을 무시합니다.",
         PreviewTitle = "미리보기",
-        ShowMinimap = "미니맵 버튼 표시", MinimapHint = "클릭하여 설정을 엽니다. 끌어서 이동합니다.",
+        ShowAddonsMenu = "애드온 메뉴에 표시", ShowMinimap = "미니맵 버튼 표시", MinimapHint = "클릭하여 설정을 엽니다. 끌어서 이동합니다.",
         LayerLow = "낮음", LayerMedium = "중간", LayerHigh = "높음", LayerDialog = "대화상자",
     },
     zhCN = {
@@ -371,7 +371,7 @@ local translations = {
         SlotsHintPoison = "将背包中的毒药拖到栏位上即可替换。",
         OverlayNote = "叠加样式绘制在动作条 1 上方，并忽略大小、间距、内边距、边框和标题栏设置。",
         PreviewTitle = "预览",
-        ShowMinimap = "显示小地图按钮", MinimapHint = "点击打开设置，拖动可移动。",
+        ShowAddonsMenu = "在插件菜单中显示", ShowMinimap = "显示小地图按钮", MinimapHint = "点击打开设置，拖动可移动。",
         LayerLow = "低", LayerMedium = "中", LayerHigh = "高", LayerDialog = "对话框",
     },
     zhTW = {
@@ -412,7 +412,7 @@ local translations = {
         SlotsHintPoison = "將背包中的毒藥拖到欄位上即可替換。",
         OverlayNote = "疊加樣式繪製在快捷列 1 上方，並忽略大小、間距、內邊距、邊框和標題列設定。",
         PreviewTitle = "預覽",
-        ShowMinimap = "顯示小地圖按鈕", MinimapHint = "點擊開啟設定，拖曳可移動。",
+        ShowAddonsMenu = "在插件選單中顯示", ShowMinimap = "顯示小地圖按鈕", MinimapHint = "點擊開啟設定，拖曳可移動。",
         LayerLow = "低", LayerMedium = "中", LayerHigh = "高", LayerDialog = "對話框",
     },
 }

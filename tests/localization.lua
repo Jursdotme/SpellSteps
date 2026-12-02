@@ -78,6 +78,9 @@ for _, locale in ipairs(locales) do
             IsRegistered = function(_, name) return dbIconState.registered == name end,
             Show = function() dbIconState.shown = true end,
             Hide = function() dbIconState.shown = false end,
+            IsButtonCompartmentAvailable = function() return true end,
+            AddButtonToCompartment = function() dbIconState.compartment = true end,
+            RemoveButtonFromCompartment = function() dbIconState.compartment = false end,
         }
         local ldb = {
             NewDataObject = function(_, name, object) broker[name] = object return object end,
@@ -236,7 +239,11 @@ for _, locale in ipairs(locales) do
         assert(launcher and launcher.type == "launcher" and launcher.icon:match("Icon$"))
         assert(dbIconState.registered == "Spellsteps" and dbIconState.db == SpellstepsOptions.minimap)
         assert(dbIconState.shown == true and SpellstepsOptions.minimap.hide == false)
-        assert(SpellstepsOptions.minimap.minimapPos == 215)
+        assert(SpellstepsOptions.minimap.minimapPos == 215 and SpellstepsOptions.minimap.showInCompartment == true)
+        assert(clickButton(addon.L.ShowAddonsMenu) and dbIconState.compartment == false)
+        assert(SpellstepsOptions.minimap.showInCompartment == nil)
+        assert(clickButton(addon.L.ShowAddonsMenu) and dbIconState.compartment == true)
+        assert(SpellstepsOptions.minimap.showInCompartment == true)
         assert(clickButton(addon.L.ShowMinimap) and SpellstepsOptions.minimap.hide and dbIconState.shown == false)
         assert(clickButton(addon.L.ShowMinimap) and not SpellstepsOptions.minimap.hide and dbIconState.shown == true)
         local savedOptions = { minimapAngle = 30, showMinimap = false }

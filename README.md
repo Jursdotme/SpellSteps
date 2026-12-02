@@ -3,7 +3,7 @@
 Spellsteps provides two-key ability menus for supported classes in World of Warcraft: Forever.
 Use `/spellsteps` to open its settings and create character-specific menu macros.
 
-`/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition, hide it in the Layout tab) opens a settings window with a live preview of the popup and five tabs:
+`/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition; it also appears in the game's Addons menu (the minimap addon compartment). Hide either in the Layout tab) opens a settings window with a live preview of the popup and five tabs:
 
 - **Layout** – list, action-bar or overlay style; icon borders; rendering layer.
 - **Position** – a 3×3 **anchor point** picker (corners, sides or center),

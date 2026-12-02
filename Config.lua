@@ -6,6 +6,8 @@ end
 
 local L = addon.L
 local LSM = LibStub("LibSharedMedia-3.0")
+local ldb = LibStub("LibDataBroker-1.1")
+local dbIcon = LibStub("LibDBIcon-1.0")
 local WHITE = "Interface/Buttons/WHITE8X8"
 local unpackValues = table.unpack or unpack
 
@@ -407,6 +409,17 @@ do
     Check(tab, L.ShowMinimap, 0, -240,
         function(options) return not options.minimap.hide end,
         function(value) SpellstepsOptions.minimap.hide = not value end)
+    local compartment = Check(tab, L.ShowAddonsMenu, 0, -270,
+        function(options) return options.minimap.showInCompartment end,
+        function(value)
+            if value then
+                dbIcon:AddButtonToCompartment("Spellsteps")
+            else
+                dbIcon:RemoveButtonFromCompartment("Spellsteps")
+            end
+            SpellstepsOptions.minimap.showInCompartment = value or nil
+        end)
+    SetDisabled(compartment, not dbIcon:IsButtonCompartmentAvailable())
     Track(function(options)
         local overlay = options.style == "overlay"
         SetDisabled(border, overlay)
@@ -729,8 +742,6 @@ Settings.RegisterAddOnCategory(category)
 
 -- Minimap button: a LibDataBroker launcher shown through LibDBIcon, like other addons.
 local ICON = "Interface\\AddOns\\SpellSteps\\Media\\Icon"
-local ldb = LibStub("LibDataBroker-1.1")
-local dbIcon = LibStub("LibDBIcon-1.0")
 
 local launcher = ldb:NewDataObject("Spellsteps", {
     type = "launcher",
