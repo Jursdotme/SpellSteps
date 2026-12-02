@@ -77,8 +77,17 @@ addon.slotCount = slotCount
 addon.fontPath = fontPath
 addon.refreshCallbacks = {}
 
+local anchorFraction = {
+    TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
+    LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
+    BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
+}
+addon.anchors = {
+    "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT",
+}
+
 local defaults = {
-    showPopup = true, style = "list", locked = true, strata = "DIALOG", x = 0, y = -145,
+    showPopup = true, style = "list", strata = "DIALOG", anchor = "CENTER", x = 0, y = -145,
     iconSize = 32, spacing = 4, padding = 10,
     bgTexture = "Solid", bgColor = { 0.045, 0.055, 0.075, 0.95 },
     edgeTexture = "Solid", borderColor = { 0.32, 0.40, 0.50, 1 }, borderSize = 1,
@@ -87,7 +96,7 @@ local defaults = {
 }
 local ranges = {
     iconSize = { 16, 64 }, spacing = { 0, 24 }, padding = { 0, 32 }, borderSize = { 0, 24 },
-    titleSize = { 8, 28 }, hintSize = { 8, 24 },
+    titleSize = { 8, 28 }, hintSize = { 8, 24 }, x = { -2000, 2000 }, y = { -1200, 1200 },
 }
 local colorKeys = { "bgColor", "borderColor", "titleColor", "hintColor" }
 local legacyBackgrounds = {
@@ -151,9 +160,20 @@ function addon.NormalizeOptions(options)
             options[key] = defaults[key]
         end
     end
-    for _, key in ipairs({ "showPopup", "locked", "showTitle", "showHint" }) do
+    for _, key in ipairs({ "showPopup", "showTitle", "showHint" }) do
         options[key] = not not options[key]
     end
+    options.locked = nil
+    if not anchorFraction[options.anchor] then options.anchor = defaults.anchor end
+    -- LibDBIcon keeps its state in this table; older versions stored showMinimap/minimapAngle.
+    if type(options.minimap) ~= "table" then
+        options.minimap = {
+            hide = options.showMinimap == false,
+            minimapPos = type(options.minimapAngle) == "number" and options.minimapAngle or 215,
+        }
+    end
+    options.minimap.hide = not not options.minimap.hide
+    options.showMinimap, options.minimapAngle = nil, nil
     if options.showBorder ~= nil then
         options.showBorder = not not options.showBorder
     end
@@ -335,27 +355,66 @@ local panelView = CreateView(UIParent)
 local panel = panelView.frame
 panel:SetPoint("CENTER", UIParent, "CENTER", 0, -145)
 panel:SetFrameStrata("DIALOG")
-panel:SetMovable(true)
 panel:SetClampedToScreen(true)
 panel:Hide()
 
--- The handle sits below the rows so only empty window area drags.
-local dragHandle = CreateFrame("Button", nil, panel)
-dragHandle:SetAllPoints(panel)
-dragHandle:SetFrameLevel(panel:GetFrameLevel())
-dragHandle:RegisterForDrag("LeftButton")
-dragHandle:SetScript("OnDragStart", function()
-    if SpellstepsOptions and not SpellstepsOptions.locked and SpellstepsOptions.style ~= "overlay" then
-        panel:StartMoving()
+-- Position is stored as an anchor point plus an offset from the same point of the screen.
+local function ApplyPosition()
+    local options = SpellstepsOptions
+    panel:ClearAllPoints()
+    panel:SetPoint(options.anchor, UIParent, options.anchor, options.x, options.y)
+end
+
+-- The window size is only current after a render, and the popup is usually hidden here.
+local function PanelSize()
+    local options = SpellstepsOptions
+    if not panel:IsShown() and options.style ~= "overlay" and families[1].slots and not InCombatLockdown() then
+        panelView:Render(options, 1, options.style)
     end
-end)
-dragHandle:SetScript("OnDragStop", function()
-    panel:StopMovingOrSizing()
-    local _, _, _, x, y = panel:GetPoint(1)
-    if x and y and SpellstepsOptions then
-        SpellstepsOptions.x, SpellstepsOptions.y = x, y
+    return panel:GetWidth(), panel:GetHeight()
+end
+
+-- Changing the anchor keeps the popup where it is on screen.
+function addon.SetAnchor(anchor)
+    local options = SpellstepsOptions
+    if not anchorFraction[anchor] then
+        return
     end
-end)
+    local width, height = PanelSize()
+    local oldX, oldY = anchorFraction[options.anchor][1], anchorFraction[options.anchor][2]
+    local newX, newY = anchorFraction[anchor][1], anchorFraction[anchor][2]
+    options.x = options.x + (newX - oldX) * (width - UIParent:GetWidth())
+    options.y = options.y + (newY - oldY) * (height - UIParent:GetHeight())
+    options.anchor = anchor
+    addon.Changed()
+end
+
+function addon.Nudge(dx, dy)
+    SpellstepsOptions.x = SpellstepsOptions.x + dx
+    SpellstepsOptions.y = SpellstepsOptions.y + dy
+    addon.Changed()
+end
+
+function addon.CenterPopup(horizontal, vertical)
+    local options = SpellstepsOptions
+    local width, height = PanelSize()
+    local fx, fy = anchorFraction[options.anchor][1], anchorFraction[options.anchor][2]
+    if horizontal then
+        options.x = (UIParent:GetWidth() - width) * (0.5 - fx)
+    end
+    if vertical then
+        options.y = (UIParent:GetHeight() - height) * (0.5 - fy)
+    end
+    addon.Changed()
+end
+
+function addon.ResetPosition()
+    local options = SpellstepsOptions
+    options.anchor, options.x, options.y = defaults.anchor, defaults.x, defaults.y
+    addon.Changed()
+end
+
+addon.PanelSize = PanelSize
 
 local function OverlayRects(count)
     local rects = {}
@@ -392,10 +451,8 @@ function controller:UpdateMenu(familyIndex)
     panel:SetFrameStrata(options.strata)
     panelView:Render(options, familyIndex, style, rects)
     if style ~= "overlay" then
-        panel:ClearAllPoints()
-        panel:SetPoint("CENTER", UIParent, "CENTER", options.x, options.y)
+        ApplyPosition()
     end
-    dragHandle:EnableMouse(style ~= "overlay" and not options.locked)
     panel:Show()
 end
 
@@ -719,6 +776,7 @@ events:SetScript("OnEvent", function(_, event)
         SpellstepsSlots = SpellstepsSlots or {}
         SpellstepsOptions = SpellstepsOptions or {}
         addon.NormalizeOptions(SpellstepsOptions)
+        addon.SetupMinimap()
         RefreshSpells()
         SyncMacros(false)
     elseif SpellstepsSlots and (event ~= "PLAYER_REGEN_ENABLED" or refreshPending) then

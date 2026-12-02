@@ -58,6 +58,8 @@ for _, locale in ipairs(locales) do
         function frameMethods:SetChecked(value) self.checked = value end
         function frameMethods:GetChecked() return self.checked end
         function frameMethods:GetEffectiveScale() return 1 end
+        function frameMethods:GetLeft() return 100 end
+        function frameMethods:GetBottom() return 200 end
         function frameMethods:SetEnabled(enabled) self.enabled = enabled end
         function frameMethods:SetAlpha(alpha) self.alpha = alpha end
         function frameMethods:IsVisible() return false end
@@ -70,7 +72,19 @@ for _, locale in ipairs(locales) do
 
         local cursor
         local colorInfo
-        LibStub = function()
+        local broker, dbIconState = {}, { shown = nil, registered = nil }
+        local dbIcon = {
+            Register = function(_, name, object, db) dbIconState.registered, dbIconState.object, dbIconState.db = name, object, db end,
+            IsRegistered = function(_, name) return dbIconState.registered == name end,
+            Show = function() dbIconState.shown = true end,
+            Hide = function() dbIconState.shown = false end,
+        }
+        local ldb = {
+            NewDataObject = function(_, name, object) broker[name] = object return object end,
+        }
+        LibStub = function(name)
+            if name == "LibDataBroker-1.1" then return ldb end
+            if name == "LibDBIcon-1.0" then return dbIcon end
             return {
                 Register = function() end,
                 Fetch = function(_, _, name) return "Interface\\" .. tostring(name) end,
@@ -89,7 +103,9 @@ for _, locale in ipairs(locales) do
         tinsert = table.insert
         UISpecialFrames = {}
 
+        Minimap = frame()
         UIParent = frame()
+        UIParent:SetSize(1920, 1080)
         GameTooltip = frame()
         CreateFrame = function(_, name, parent)
             local created = frame(name)
@@ -105,6 +121,7 @@ for _, locale in ipairs(locales) do
         UnitClass = function() return "localized class", class end
         UnitFactionGroup = function() return "Alliance" end
         InCombatLockdown = function() return false end
+        IsShiftKeyDown = function() return false end
         print = function(message) messages[#messages + 1] = message end
         Enum = { SpellBookSpellBank = { Player = 1 }, SpellBookItemType = { Spell = 1 } }
         C_SpellBook = {
@@ -215,6 +232,26 @@ for _, locale in ipairs(locales) do
         assert(clickButton(addon.L.ShowTitle) and SpellstepsOptions.showTitle)
         assert(clickButton(addon.L.ShowHint) and not SpellstepsOptions.showHint)
         assert(clickButton(addon.L.ShowHint) and SpellstepsOptions.showHint)
+        local launcher = broker.Spellsteps
+        assert(launcher and launcher.type == "launcher" and launcher.icon:match("Icon$"))
+        assert(dbIconState.registered == "Spellsteps" and dbIconState.db == SpellstepsOptions.minimap)
+        assert(dbIconState.shown == true and SpellstepsOptions.minimap.hide == false)
+        assert(SpellstepsOptions.minimap.minimapPos == 215)
+        assert(clickButton(addon.L.ShowMinimap) and SpellstepsOptions.minimap.hide and dbIconState.shown == false)
+        assert(clickButton(addon.L.ShowMinimap) and not SpellstepsOptions.minimap.hide and dbIconState.shown == true)
+        local savedOptions = { minimapAngle = 30, showMinimap = false }
+        addon.NormalizeOptions(savedOptions)
+        assert(savedOptions.minimap.minimapPos == 30 and savedOptions.minimap.hide == true)
+        assert(savedOptions.minimapAngle == nil and savedOptions.showMinimap == nil)
+        local freshOptions = {}
+        addon.NormalizeOptions(freshOptions)
+        assert(freshOptions.minimap.minimapPos == 215 and freshOptions.minimap.hide == false)
+        assert(not SpellstepsConfig.shown)
+        launcher.OnClick()
+        assert(SpellstepsConfig.shown)
+        local tooltipLines = 0
+        launcher.OnTooltipShow({ AddLine = function() tooltipLines = tooltipLines + 1 end })
+        assert(tooltipLines == 2)
 
         local swatch
         for _, f in ipairs(frames) do
@@ -228,22 +265,26 @@ for _, locale in ipairs(locales) do
         colorInfo.cancelFunc()
         assert(SpellstepsOptions.bgColor[4] == defaults.bgColor[4])
 
-        local dragHandle
-        for _, f in ipairs(frames) do
-            if f.scripts.OnDragStart and f.scripts.OnDragStop then dragHandle = f break end
-        end
-        assert(dragHandle)
-        dragHandle.scripts.OnDragStart(dragHandle)
-        assert(movingFrames == 0)
-        assert(clickButton(addon.L.LockPosition) and not SpellstepsOptions.locked)
-        dragHandle.scripts.OnDragStart(dragHandle)
-        assert(movingFrames == 1)
-        dragHandle.scripts.OnDragStop(dragHandle)
-        assert(SpellstepsOptions.x == 55 and SpellstepsOptions.y == 66)
-        assert(clickButton(addon.L.LockPosition) and SpellstepsOptions.locked)
+        local w, h = addon.PanelSize()
+        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+        assert(SpellstepsOptions.anchor == "CENTER" and SpellstepsOptions.x == 0 and SpellstepsOptions.y == -145)
+        addon.SetAnchor("TOPLEFT")
+        assert(SpellstepsOptions.anchor == "TOPLEFT")
+        assert(SpellstepsOptions.x == (sw - w) / 2 and SpellstepsOptions.y == -145 + (h - sh) / 2)
+        local startX, startY = SpellstepsOptions.x, SpellstepsOptions.y
+        assert(clickButton("^") and SpellstepsOptions.y == startY + 1 and SpellstepsOptions.x == startX)
+        assert(clickButton(">") and SpellstepsOptions.x == startX + 1)
+        addon.CenterPopup(true, false)
+        assert(SpellstepsOptions.x == (sw - w) / 2 and SpellstepsOptions.y == startY + 1)
+        addon.CenterPopup(false, true)
+        assert(SpellstepsOptions.y == (sh - h) * -0.5)
+        addon.SetAnchor("CENTER")
+        addon.CenterPopup(true, true)
+        assert(SpellstepsOptions.x == 0 and SpellstepsOptions.y == 0)
+        assert(findSlider(-2000, 2000) and findSlider(-1200, 1200), "offset sliders")
         assert(clickButton(addon.L.LayerHigh) and SpellstepsOptions.strata == "HIGH")
         assert(clickButton(addon.L.ResetPosition))
-        assert(SpellstepsOptions.x == 0 and SpellstepsOptions.y == -145)
+        assert(SpellstepsOptions.anchor == "CENTER" and SpellstepsOptions.x == 0 and SpellstepsOptions.y == -145)
         assert(clickButton(addon.L.List) and SpellstepsOptions.style == "list")
         assert(clickButton(addon.L.ActionBar) and SpellstepsOptions.style == "bar")
         assert(clickButton(addon.L.Overlay) and SpellstepsOptions.style == "overlay")

@@ -346,6 +346,7 @@ closeX:SetPoint("TOPRIGHT", -10, -10)
 local tabs, tabFrames = {}, {}
 local tabDefinitions = {
     { key = "layout", label = L.Layout },
+    { key = "position", label = L.Position },
     { key = "appearance", label = L.Appearance },
     { key = "header", label = L.HeaderTab },
     { key = "slots", label = L.Slots },
@@ -359,10 +360,10 @@ local function SelectTab(key)
 end
 
 for index, definition in ipairs(tabDefinitions) do
-    local button = Button(window, definition.label, 106, 26, function()
+    local button = Button(window, definition.label, 84, 26, function()
         SelectTab(definition.key)
     end)
-    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 110, -48)
+    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 88, -48)
     tabs[definition.key] = button
     local frame = CreateFrame("Frame", nil, window)
     frame:SetPoint("TOPLEFT", window, "TOPLEFT", 16, -92)
@@ -387,12 +388,7 @@ do
     Check(tab, L.ShowPopup, 0, -54,
         function(options) return options.showPopup end,
         function(value) SpellstepsOptions.showPopup = value end)
-    local sizing = {
-        Slider(tab, "iconSize", L.IconSize, -88),
-        Slider(tab, "spacing", L.Spacing, -130),
-        Slider(tab, "padding", L.Padding, -172),
-    }
-    local border = Check(tab, L.Border, 0, -218,
+    local border = Check(tab, L.Border, 0, -88,
         function(options)
             if options.showBorder == nil then
                 return options.style == "bar"
@@ -400,31 +396,108 @@ do
             return options.showBorder
         end,
         function(value) SpellstepsOptions.showBorder = value end)
-    local lock = Check(tab, L.LockPosition, 170, -218,
-        function(options) return options.locked end,
-        function(value) SpellstepsOptions.locked = value end)
-    local reset = Button(tab, L.ResetPosition, 150, 24, function()
-        SpellstepsOptions.x, SpellstepsOptions.y = addon.defaults.x, addon.defaults.y
-        addon.Changed()
-    end)
-    reset:SetPoint("TOPLEFT", tab, "TOPLEFT", 290, -216)
     Choice(tab, "strata", L.Layer, {
         { value = "LOW", label = L.LayerLow },
         { value = "MEDIUM", label = L.LayerMedium },
         { value = "HIGH", label = L.LayerHigh },
         { value = "DIALOG", label = L.LayerDialog },
-    }, -258, 100)
-    local note = Text(tab, L.OverlayNote, 0, -320, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    }, -132, 100)
+    local note = Text(tab, L.OverlayNote, 0, -194, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
     note:SetWidth(420)
+    Check(tab, L.ShowMinimap, 0, -240,
+        function(options) return not options.minimap.hide end,
+        function(value) SpellstepsOptions.minimap.hide = not value end)
     Track(function(options)
         local overlay = options.style == "overlay"
-        for _, slider in ipairs(sizing) do
-            SetDisabled(slider, overlay)
-        end
         SetDisabled(border, overlay)
-        SetDisabled(lock, overlay)
-        SetDisabled(reset, overlay)
         note:SetShown(overlay)
+    end)
+end
+
+-- Position tab: anchor, offsets, nudging and sizing.
+do
+    local tab = tabFrames.position
+    Text(tab, L.Anchor, 0, 0, "GameFontHighlight")
+    local anchorButtons = {}
+    for index, anchor in ipairs(addon.anchors) do
+        local column, row = (index - 1) % 3, math.floor((index - 1) / 3)
+        local button = Button(tab, "", 30, 26, function()
+            addon.SetAnchor(anchor)
+        end)
+        button:SetPoint("TOPLEFT", tab, "TOPLEFT", column * 34, -22 - row * 30)
+        anchorButtons[anchor] = button
+    end
+    Track(function(options)
+        for anchor, button in pairs(anchorButtons) do
+            button:SetSelected(anchor == options.anchor)
+        end
+    end)
+
+    Text(tab, L.Nudge, 200, 0, "GameFontHighlight")
+    local function Nudge(label, x, y, dx, dy)
+        local button = Button(tab, label, 30, 26, function()
+            local step = IsShiftKeyDown() and 10 or 1
+            addon.Nudge(dx * step, dy * step)
+        end)
+        button:SetPoint("TOPLEFT", tab, "TOPLEFT", x, y)
+        return button
+    end
+    local nudges = {
+        Nudge("^", 234, -22, 0, 1),
+        Nudge("<", 200, -52, -1, 0),
+        Nudge(">", 268, -52, 1, 0),
+        Nudge("v", 234, -82, 0, -1),
+    }
+    local hint = Text(tab, L.NudgeHint, 310, -22, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    hint:SetWidth(130)
+    hint:SetWordWrap(true)
+
+    local centerH = Button(tab, L.CenterHorizontally, 140, 24, function() addon.CenterPopup(true, false) end)
+    centerH:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, -122)
+    local centerV = Button(tab, L.CenterVertically, 140, 24, function() addon.CenterPopup(false, true) end)
+    centerV:SetPoint("TOPLEFT", tab, "TOPLEFT", 150, -122)
+    local reset = Button(tab, L.ResetPosition, 140, 24, addon.ResetPosition)
+    reset:SetPoint("TOPLEFT", tab, "TOPLEFT", 300, -122)
+
+    local sizing = {
+        Slider(tab, "x", L.OffsetX, -162),
+        Slider(tab, "y", L.OffsetY, -204),
+        Slider(tab, "iconSize", L.IconSize, -256),
+        Slider(tab, "spacing", L.Spacing, -298),
+        Slider(tab, "padding", L.Padding, -340),
+    }
+    local positioning = { centerH, centerV, reset }
+    Track(function(options)
+        local overlay = options.style == "overlay"
+        for _, widget in ipairs(sizing) do
+            SetDisabled(widget, overlay)
+        end
+        for _, widget in ipairs(positioning) do
+            SetDisabled(widget, overlay)
+        end
+        for _, widget in ipairs(nudges) do
+            SetDisabled(widget, overlay)
+        end
+        for _, button in pairs(anchorButtons) do
+            SetDisabled(button, overlay)
+        end
+    end)
+
+    -- Arrow keys nudge only while the tab is visible; every other key passes through.
+    tab:EnableKeyboard(true)
+    tab:SetScript("OnKeyDown", function(self, key)
+        local dx, dy = 0, 0
+        if key == "LEFT" then dx = -1
+        elseif key == "RIGHT" then dx = 1
+        elseif key == "UP" then dy = 1
+        elseif key == "DOWN" then dy = -1 end
+        if dx == 0 and dy == 0 then
+            self:SetPropagateKeyboardInput(true)
+            return
+        end
+        self:SetPropagateKeyboardInput(false)
+        local step = IsShiftKeyDown() and 10 or 1
+        addon.Nudge(dx * step, dy * step)
     end)
 end
 
@@ -653,3 +726,41 @@ end)
 open:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -48)
 local category = Settings.RegisterCanvasLayoutCategory(canvas, "Spellsteps")
 Settings.RegisterAddOnCategory(category)
+
+-- Minimap button: a LibDataBroker launcher shown through LibDBIcon, like other addons.
+local ICON = "Interface\\AddOns\\SpellSteps\\Media\\Icon"
+local ldb = LibStub("LibDataBroker-1.1")
+local dbIcon = LibStub("LibDBIcon-1.0")
+
+local launcher = ldb:NewDataObject("Spellsteps", {
+    type = "launcher",
+    text = "Spellsteps",
+    icon = ICON,
+    OnClick = function()
+        addon.OpenConfig()
+    end,
+    OnTooltipShow = function(tooltip)
+        tooltip:AddLine("Spellsteps")
+        tooltip:AddLine(L.MinimapHint, 1, 1, 1)
+    end,
+})
+
+local function UpdateMinimapButton()
+    if not SpellstepsOptions or not dbIcon:IsRegistered("Spellsteps") then
+        return
+    end
+    if SpellstepsOptions.minimap.hide then
+        dbIcon:Hide("Spellsteps")
+    else
+        dbIcon:Show("Spellsteps")
+    end
+end
+
+function addon.SetupMinimap()
+    if not dbIcon:IsRegistered("Spellsteps") then
+        dbIcon:Register("Spellsteps", launcher, SpellstepsOptions.minimap)
+    end
+    UpdateMinimapButton()
+end
+
+addon.refreshCallbacks[#addon.refreshCallbacks + 1] = UpdateMinimapButton

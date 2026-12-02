@@ -3,10 +3,13 @@
 Spellsteps provides two-key ability menus for supported classes in World of Warcraft: Forever.
 Use `/spellsteps` to open its settings and create character-specific menu macros.
 
-`/spellsteps` opens a settings window with a live preview of the popup and four tabs:
+`/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition, hide it in the Layout tab) opens a settings window with a live preview of the popup and five tabs:
 
-- **Layout** – list, action-bar or overlay style; icon size, icon spacing and
-  container padding; icon borders; position lock and **Reset position**; rendering layer.
+- **Layout** – list, action-bar or overlay style; icon borders; rendering layer.
+- **Position** – a 3×3 **anchor point** picker (corners, sides or center),
+  horizontal and vertical offset sliders, arrow nudging (1 px, or 10 px with
+  Shift; arrow keys work while the tab is open), **Center horizontally/vertically**,
+  **Reset position**, and the icon size, icon spacing and container padding sliders.
 - **Appearance** – background and border textures from any
   [LibSharedMedia](https://www.curseforge.com/wow/addons/libsharedmedia-3-0)
   source (the bundled library lets other addons' media appear here), background
@@ -16,7 +19,7 @@ Use `/spellsteps` to open its settings and create character-specific menu macros
 - **Slots** – drop a spell (or poison) from your spellbook or bags onto a slot to
   replace it, override its icon with a file ID, or reset it.
 
-Unlock the position to drag the popup by any empty part of its window. Size,
+Position is set only in the settings window. Size,
 spacing, padding, border and header options apply to the list and action-bar
 layouts; the overlay layout follows the native action bar.
 
