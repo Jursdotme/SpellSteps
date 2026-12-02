@@ -88,14 +88,14 @@ addon.anchors = {
 
 local defaults = {
     showPopup = true, style = "list", strata = "DIALOG", anchor = "CENTER", x = 0, y = -145,
-    iconSize = 32, spacing = 4, padding = 10,
+    iconSize = 32, spacing = 4, padding = 10, iconZoom = 0,
     bgTexture = "Solid", bgColor = { 0.045, 0.055, 0.075, 0.95 },
     edgeTexture = "Solid", borderColor = { 0.32, 0.40, 0.50, 1 }, borderSize = 1,
     showTitle = true, titleSize = 14, titleColor = { 1, 0.82, 0, 1 },
     showHint = true, hintSize = 10, hintColor = { 0.5, 0.52, 0.56, 1 },
 }
 local ranges = {
-    iconSize = { 16, 64 }, spacing = { 0, 24 }, padding = { 0, 32 }, borderSize = { 0, 24 },
+    iconSize = { 16, 64 }, spacing = { 0, 24 }, padding = { 0, 32 }, borderSize = { 0, 24 }, iconZoom = { 0, 40 },
     titleSize = { 8, 28 }, hintSize = { 8, 24 }, x = { -2000, 2000 }, y = { -1200, 1200 },
 }
 local colorKeys = { "bgColor", "borderColor", "titleColor", "hintColor" }
@@ -232,6 +232,8 @@ local function CreateView(parent)
         for index = 1, count do
             local row, spell = self.rows[index], family.slots[index]
             row.icon:SetTexture(spell.icon or 134400)
+            local inset = options.iconZoom / 200
+            row.icon:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
             row.icon:SetDesaturated(not spell.known)
             row.label:SetFont(fontPath, labelSize, "")
             row.label:SetWidth(0)

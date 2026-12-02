@@ -420,6 +420,7 @@ do
             SpellstepsOptions.minimap.showInCompartment = value or nil
         end)
     SetDisabled(compartment, not dbIcon:IsButtonCompartmentAvailable())
+    Slider(tab, "iconZoom", L.IconZoom, -312)
     Track(function(options)
         local overlay = options.style == "overlay"
         SetDisabled(border, overlay)

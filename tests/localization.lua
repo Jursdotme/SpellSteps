@@ -196,6 +196,7 @@ for _, locale in ipairs(locales) do
         events.scripts.OnEvent(events, "PLAYER_LOGIN")
         local defaults = addon.defaults
         assert(SpellstepsOptions.iconSize == 32 and SpellstepsOptions.spacing == 4 and SpellstepsOptions.padding == 10)
+        assert(SpellstepsOptions.iconZoom == 0)
         assert(SpellstepsOptions.bgTexture == "Solid" and SpellstepsOptions.edgeTexture == "Solid")
         assert(SpellstepsOptions.scale == nil and SpellstepsOptions.showTitle and SpellstepsOptions.showHint)
         local legacy = { scale = 1.5, background = "ocean", opacity = 0.5 }
@@ -221,6 +222,10 @@ for _, locale in ipairs(locales) do
         titleSlider:SetValue(20)
         assert(SpellstepsOptions.iconSize == 40 and SpellstepsOptions.spacing == 8)
         assert(SpellstepsOptions.padding == 14 and SpellstepsOptions.titleSize == 20)
+        local zoomSlider = findSlider(0, 40)
+        assert(zoomSlider, "icon zoom slider")
+        zoomSlider:SetValue(20)
+        assert(SpellstepsOptions.iconZoom == 20)
 
         local function clickButton(text)
             for _, f in ipairs(frames) do

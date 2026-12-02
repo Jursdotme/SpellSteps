@@ -5,7 +5,7 @@ Use `/spellsteps` to open its settings and create character-specific menu macros
 
 `/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition; it also appears in the game's Addons menu (the minimap addon compartment). Hide either in the Layout tab) opens a settings window with a live preview of the popup and five tabs:
 
-- **Layout** – list, action-bar or overlay style; icon borders; rendering layer.
+- **Layout** – list, action-bar or overlay style; icon borders; icon zoom (crops the icon edges); rendering layer.
 - **Position** – a 3×3 **anchor point** picker (corners, sides or center),
   horizontal and vertical offset sliders, arrow nudging (1 px, or 10 px with
   Shift; arrow keys work while the tab is open), **Center horizontally/vertically**,
