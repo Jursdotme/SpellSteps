@@ -11,7 +11,7 @@
 ## Notes-koKR: World of Warcraft: Forever를 위한 두 키 직업 능력 메뉴.
 ## Notes-zhCN: World of Warcraft: Forever 的双键职业技能菜单。
 ## Notes-zhTW: World of Warcraft: Forever 的雙鍵職業技能選單。
-## Version: 1.0.0
+## Version: 1.1.0
 ## IconTexture: Interface\AddOns\SpellSteps\Media\Icon
 ## SavedVariablesPerCharacter: SpellstepsSlots, SpellstepsOptions
 
