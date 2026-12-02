@@ -67,6 +67,13 @@ local RefreshSpells
 local SyncMacros
 
 local LSM = LibStub("LibSharedMedia-3.0")
+local glowLib = LibStub("LibCustomGlow-1.0", true)
+local glowStarts = {
+    proc = "ProcGlow_Start", button = "ButtonGlow_Start", pixel = "PixelGlow_Start", autocast = "AutoCastGlow_Start",
+}
+local glowStops = {
+    proc = "ProcGlow_Stop", button = "ButtonGlow_Stop", pixel = "PixelGlow_Stop", autocast = "AutoCastGlow_Stop",
+}
 LSM:Register("border", "Solid", [[Interface\Buttons\WHITE8X8]])
 local fontPath = STANDARD_TEXT_FONT or [[Fonts\FRIZQT__.TTF]]
 local unpackValues = table.unpack or unpack
@@ -89,6 +96,8 @@ addon.anchors = {
 local defaults = {
     showPopup = true, style = "list", strata = "DIALOG", anchor = "CENTER", x = 0, y = -145,
     iconSize = 32, spacing = 4, padding = 10, iconZoom = 0,
+    iconEdgeTexture = "Solid", iconBorderColor = { 1, 1, 1, 1 }, iconBorderSize = 0,
+    showGlow = false, glowType = "proc", glowUseClass = true, glowColor = { 1, 1, 1, 1 },
     bgTexture = "Solid", bgColor = { 0.045, 0.055, 0.075, 0.95 },
     edgeTexture = "Solid", borderColor = { 0.32, 0.40, 0.50, 1 }, borderSize = 1,
     showTitle = true, titleSize = 14, titleColor = { 1, 0.82, 0, 1 },
@@ -96,9 +105,10 @@ local defaults = {
 }
 local ranges = {
     iconSize = { 16, 64 }, spacing = { 0, 24 }, padding = { 0, 32 }, borderSize = { 0, 24 }, iconZoom = { 0, 40 },
+    iconBorderSize = { 0, 8 },
     titleSize = { 8, 28 }, hintSize = { 8, 24 }, x = { -2000, 2000 }, y = { -1200, 1200 },
 }
-local colorKeys = { "bgColor", "borderColor", "titleColor", "hintColor" }
+local colorKeys = { "bgColor", "borderColor", "titleColor", "hintColor", "iconBorderColor", "glowColor" }
 local legacyBackgrounds = {
     midnight = { 0.045, 0.055, 0.075 }, ocean = { 0.03, 0.12, 0.19 },
     forest = { 0.04, 0.13, 0.09 }, ember = { 0.18, 0.075, 0.035 },
@@ -143,6 +153,9 @@ function addon.NormalizeOptions(options)
         options.style = "list"
     end
     local validStrata = { LOW = true, MEDIUM = true, HIGH = true, DIALOG = true }
+    if not glowStarts[options.glowType] then
+        options.glowType = defaults.glowType
+    end
     if not validStrata[options.strata] then
         options.strata = defaults.strata
     end
@@ -155,12 +168,12 @@ function addon.NormalizeOptions(options)
             options[key] = CopyColor(defaults[key])
         end
     end
-    for _, key in ipairs({ "bgTexture", "edgeTexture" }) do
+    for _, key in ipairs({ "bgTexture", "edgeTexture", "iconEdgeTexture" }) do
         if type(options[key]) ~= "string" then
             options[key] = defaults[key]
         end
     end
-    for _, key in ipairs({ "showPopup", "showTitle", "showHint" }) do
+    for _, key in ipairs({ "showPopup", "showTitle", "showHint", "showGlow", "glowUseClass" }) do
         options[key] = not not options[key]
     end
     options.locked = nil
@@ -206,7 +219,34 @@ local function CreateView(parent)
         local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
-        view.rows[index] = { frame = row, icon = icon, label = label, border = border, number = number }
+        local edge = CreateFrame("Frame", nil, row, "BackdropTemplate")
+        edge:SetFrameLevel(row:GetFrameLevel() + 2)
+        view.rows[index] = {
+            frame = row, icon = icon, label = label, border = border, number = number, edge = edge,
+        }
+    end
+
+    -- Starts or stops a LibCustomGlow effect on a row; the signature avoids restarting unchanged animations.
+    function view:SetProc(row, glowType, color)
+        local signature = glowType and (glowType .. table.concat(color, ","))
+        if row.procSignature == signature then
+            return
+        end
+        if row.procType then
+            local stop = glowLib and glowStops[row.procType] and glowLib[glowStops[row.procType]]
+            if stop then stop(row.frame) end
+            row.procType = nil
+        end
+        row.procSignature = signature
+        local start = glowType and glowLib and glowStarts[glowType] and glowLib[glowStarts[glowType]]
+        if start then
+            if glowType == "proc" then
+                start(row.frame, { color = color })
+            else
+                start(row.frame, color)
+            end
+            row.procType = glowType
+        end
     end
 
     -- Draws the popup for one family. Overlay passes the native button rectangles in rects.
@@ -228,6 +268,9 @@ local function CreateView(parent)
         local labelWidth = 0
         for index = 1, slotCount do
             self.rows[index].frame:SetShown(index <= count)
+            if not (overlay and options.showGlow and index <= count) then
+                self:SetProc(self.rows[index], nil)
+            end
         end
         for index = 1, count do
             local row, spell = self.rows[index], family.slots[index]
@@ -246,6 +289,18 @@ local function CreateView(parent)
             end
             labelWidth = math.max(labelWidth, row.label:GetStringWidth())
             row.border:SetShown(not overlay and showIconBorder)
+            local edgeSize = options.iconBorderSize
+            row.edge:ClearAllPoints()
+            row.edge:SetPoint("TOPLEFT", row.icon, "TOPLEFT")
+            row.edge:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT")
+            row.edge:SetBackdrop(edgeSize > 0 and {
+                edgeFile = FetchMedia("border", options.iconEdgeTexture, defaults.iconEdgeTexture),
+                edgeSize = edgeSize,
+            } or nil)
+            if edgeSize > 0 then
+                row.edge:SetBackdropBorderColor(unpackValues(options.iconBorderColor))
+            end
+            row.edge:SetShown(edgeSize > 0)
             -- Overlay rows must let clicks fall through to the native buttons.
             row.frame:EnableMouse(not overlay)
             row.frame:SetScript("OnEnter", function(target)
@@ -276,6 +331,17 @@ local function CreateView(parent)
                 row.icon:SetPoint("TOPLEFT", row.frame, "TOPLEFT", 1, -1)
                 row.icon:SetPoint("BOTTOMRIGHT", row.frame, "BOTTOMRIGHT", -1, 1)
                 row.number:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -3, -3)
+            end
+            if options.showGlow then
+                local color = options.glowColor
+                local classColor = options.glowUseClass and _G.RAID_CLASS_COLORS
+                    and _G.RAID_CLASS_COLORS[select(2, UnitClass("player"))]
+                if classColor then
+                    color = { classColor.r, classColor.g, classColor.b, 1 }
+                end
+                for index = 1, count do
+                    self:SetProc(self.rows[index], options.glowType, color)
+                end
             end
             return 0, 0
         end

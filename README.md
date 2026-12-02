@@ -3,9 +3,9 @@
 Spellsteps provides two-key ability menus for supported classes in World of Warcraft: Forever.
 Use `/spellsteps` to open its settings and create character-specific menu macros.
 
-`/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition; it also appears in the game's Addons menu (the minimap addon compartment). Hide either in the Layout tab) opens a settings window with a live preview of the popup and five tabs:
+`/spellsteps` or the minimap button (a standard LibDataBroker/LibDBIcon launcher: drag to reposition; it also appears in the game's Addons menu (the minimap addon compartment). Hide either in the Layout tab) opens a settings window with a live preview of the popup and six tabs:
 
-- **Layout** – list, action-bar or overlay style; icon borders; icon zoom (crops the icon edges); rendering layer.
+- **Layout** – list, action-bar or overlay style; rendering layer; minimap and Addons-menu toggles.
 - **Position** – a 3×3 **anchor point** picker (corners, sides or center),
   horizontal and vertical offset sliders, arrow nudging (1 px, or 10 px with
   Shift; arrow keys work while the tab is open), **Center horizontally/vertically**,
@@ -14,6 +14,8 @@ Use `/spellsteps` to open its settings and create character-specific menu macros
   [LibSharedMedia](https://www.curseforge.com/wow/addons/libsharedmedia-3-0)
   source (the bundled library lets other addons' media appear here), background
   and border colors with opacity, and border size.
+- **Icons** – icon zoom (crops the icon edges), the action-bar style frame, a custom per-icon border
+  (LibSharedMedia texture, color, size) and a glow around the overlay icons (proc, button, pixel or autocast; LibCustomGlow), tinted with your class color by default (or a custom color).
 - **Header** – show or hide the title and the "Esc to cancel" hint independently,
   each with its own size and color.
 - **Slots** – drop a spell (or poison) from your spellbook or bags onto a slot to

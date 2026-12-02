@@ -350,6 +350,7 @@ local tabDefinitions = {
     { key = "layout", label = L.Layout },
     { key = "position", label = L.Position },
     { key = "appearance", label = L.Appearance },
+    { key = "icons", label = L.IconsTab },
     { key = "header", label = L.HeaderTab },
     { key = "slots", label = L.Slots },
 }
@@ -362,10 +363,10 @@ local function SelectTab(key)
 end
 
 for index, definition in ipairs(tabDefinitions) do
-    local button = Button(window, definition.label, 84, 26, function()
+    local button = Button(window, definition.label, 72, 26, function()
         SelectTab(definition.key)
     end)
-    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 88, -48)
+    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 74, -48)
     tabs[definition.key] = button
     local frame = CreateFrame("Frame", nil, window)
     frame:SetPoint("TOPLEFT", window, "TOPLEFT", 16, -92)
@@ -390,21 +391,13 @@ do
     Check(tab, L.ShowPopup, 0, -54,
         function(options) return options.showPopup end,
         function(value) SpellstepsOptions.showPopup = value end)
-    local border = Check(tab, L.Border, 0, -88,
-        function(options)
-            if options.showBorder == nil then
-                return options.style == "bar"
-            end
-            return options.showBorder
-        end,
-        function(value) SpellstepsOptions.showBorder = value end)
+    local note = Text(tab, L.OverlayNote, 0, -194, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
     Choice(tab, "strata", L.Layer, {
         { value = "LOW", label = L.LayerLow },
         { value = "MEDIUM", label = L.LayerMedium },
         { value = "HIGH", label = L.LayerHigh },
         { value = "DIALOG", label = L.LayerDialog },
-    }, -132, 100)
-    local note = Text(tab, L.OverlayNote, 0, -194, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    }, -88, 100)
     note:SetWidth(420)
     Check(tab, L.ShowMinimap, 0, -240,
         function(options) return not options.minimap.hide end,
@@ -420,11 +413,8 @@ do
             SpellstepsOptions.minimap.showInCompartment = value or nil
         end)
     SetDisabled(compartment, not dbIcon:IsButtonCompartmentAvailable())
-    Slider(tab, "iconZoom", L.IconZoom, -312)
     Track(function(options)
-        local overlay = options.style == "overlay"
-        SetDisabled(border, overlay)
-        note:SetShown(overlay)
+        note:SetShown(options.style == "overlay")
     end)
 end
 
@@ -529,6 +519,43 @@ do
         for _, control in ipairs(controls) do
             SetDisabled(control, options.style == "overlay")
         end
+    end)
+end
+
+-- Icons tab: per-icon border and overlay glow
+do
+    local tab = tabFrames.icons
+    local border = Check(tab, L.Border, 0, 0,
+        function(options)
+            if options.showBorder == nil then
+                return options.style == "bar"
+            end
+            return options.showBorder
+        end,
+        function(value) SpellstepsOptions.showBorder = value end)
+    Slider(tab, "iconZoom", L.IconZoom, -38)
+    Picker(tab, "iconEdgeTexture", "border", L.IconBorderTexture, -92)
+    Swatch(tab, "iconBorderColor", L.IconBorderColor, -144)
+    Slider(tab, "iconBorderSize", L.IconBorderSize, -188)
+    local glowCheck = Check(tab, L.ShowGlow, 0, -244,
+        function(options) return options.showGlow end,
+        function(value) SpellstepsOptions.showGlow = value end)
+    local glowType = Choice(tab, "glowType", L.GlowType, {
+        { value = "proc", label = L.GlowProc },
+        { value = "button", label = L.GlowButton },
+        { value = "pixel", label = L.GlowPixel },
+        { value = "autocast", label = L.GlowAutocast },
+    }, -274, 100)
+    local glowClass = Check(tab, L.GlowClassColor, 0, -326,
+        function(options) return options.glowUseClass end,
+        function(value) SpellstepsOptions.glowUseClass = value end)
+    local glowColor = Swatch(tab, "glowColor", L.GlowColor, -356)
+    Track(function(options)
+        SetDisabled(border, options.style == "overlay")
+        SetDisabled(glowCheck, options.style ~= "overlay")
+        SetDisabled(glowType, options.style ~= "overlay")
+        SetDisabled(glowClass, options.style ~= "overlay")
+        SetDisabled(glowColor, options.style ~= "overlay" or options.glowUseClass)
     end)
 end
 
