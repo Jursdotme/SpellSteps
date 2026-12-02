@@ -374,7 +374,6 @@ local tabDefinitions = {
     { key = "layout", label = L.Layout },
     { key = "position", label = L.Position },
     { key = "appearance", label = L.Appearance },
-    { key = "icons", label = L.IconsTab },
     { key = "header", label = L.HeaderTab },
     { key = "slots", label = L.Slots },
 }
@@ -387,10 +386,10 @@ local function SelectTab(key)
 end
 
 for index, definition in ipairs(tabDefinitions) do
-    local button = Button(window, definition.label, 72, 26, function()
+    local button = Button(window, definition.label, 86, 26, function()
         SelectTab(definition.key)
     end)
-    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 74, -48)
+    button:SetPoint("TOPLEFT", window, "TOPLEFT", 16 + (index - 1) * 90, -48)
     tabs[definition.key] = button
     local frame = CreateFrame("Frame", nil, window)
     frame:SetPoint("TOPLEFT", window, "TOPLEFT", 16, -92)
@@ -479,7 +478,9 @@ do
     local hint = Text(tab, L.NudgeHint, 310, -22, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
     hint:SetWidth(130)
     hint:SetWordWrap(true)
-
+    local overlayNote = Text(tab, L.NotInOverlay, 310, -22, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    overlayNote:SetWidth(130)
+    overlayNote:Hide()
     local centerH = Button(tab, L.CenterHorizontally, 140, 24, function() addon.CenterPopup(true, false) end)
     centerH:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, -122)
     local centerV = Button(tab, L.CenterVertically, 140, 24, function() addon.CenterPopup(false, true) end)
@@ -497,6 +498,8 @@ do
     local positioning = { centerH, centerV, reset }
     Track(function(options)
         local overlay = options.style == "overlay"
+        hint:SetShown(not overlay)
+        overlayNote:SetShown(overlay)
         for _, widget in ipairs(sizing) do
             SetDisabled(widget, overlay)
         end
@@ -529,27 +532,76 @@ do
     end)
 end
 
--- Appearance tab
+-- Appearance tab: window, icon and glow sections in one scrolling column.
 do
-    local tab = tabFrames.appearance
-    local controls = {
-        Picker(tab, "bgTexture", "background", L.BackgroundTexture, 0),
-        Swatch(tab, "bgColor", L.BackgroundColor, -52),
-        Picker(tab, "edgeTexture", "border", L.BorderTexture, -96),
-        Swatch(tab, "borderColor", L.BorderColor, -148),
-        Slider(tab, "borderSize", L.BorderSize, -192),
-    }
-    Track(function(options)
-        for _, control in ipairs(controls) do
-            SetDisabled(control, options.style == "overlay")
-        end
-    end)
-end
+    local scroll = CreateFrame("ScrollFrame", nil, tabFrames.appearance)
+    scroll:SetAllPoints()
+    local tab = CreateFrame("Frame", nil, scroll)
+    local contentHeight = 712
+    tab:SetSize(420, contentHeight)
+    scroll:SetScrollChild(tab)
+    scroll:EnableMouseWheel(true)
 
--- Icons tab: per-icon border and overlay glow
-do
-    local tab = tabFrames.icons
-    local border = Check(tab, L.Border, 0, 0,
+    local track = scroll:CreateTexture(nil, "BACKGROUND")
+    track:SetColorTexture(unpackValues(FIELD))
+    track:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, 0)
+    track:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    track:SetWidth(4)
+    local thumb = scroll:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(unpackValues(ACCENT))
+    thumb:SetWidth(4)
+    local function UpdateThumb()
+        local viewHeight = scroll:GetHeight()
+        local limit = math.max(1, contentHeight - viewHeight)
+        local size = math.max(24, viewHeight * viewHeight / contentHeight)
+        thumb:SetHeight(size)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, -(viewHeight - size) * scroll:GetVerticalScroll() / limit)
+    end
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local limit = math.max(0, contentHeight - self:GetHeight())
+        self:SetVerticalScroll(math.max(0, math.min(limit, self:GetVerticalScroll() - delta * 40)))
+        UpdateThumb()
+    end)
+    scroll:SetScript("OnShow", function(self)
+        self:SetVerticalScroll(0)
+        UpdateThumb()
+    end)
+
+    -- A section header with its own reset button and an optional dim hint explaining why controls are inactive.
+    local function Section(title, y, keys, hint)
+        local header = CreateFrame("Frame", nil, tab)
+        header:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, y)
+        header:SetSize(420, 24)
+        local label = Text(header, title, 0, -2, "GameFontNormal", GOLD)
+        local note = Text(header, hint, label:GetStringWidth() + 12, -4, "GameFontHighlightSmall",
+            { 0.7, 0.72, 0.76, 1 })
+        note:Hide()
+        local reset = Button(header, L.Reset, 64, 20, function()
+            addon.ResetOptions(keys)
+        end)
+        reset:SetPoint("TOPRIGHT", header, "TOPRIGHT", 0, 0)
+        local rule = header:CreateTexture(nil, "ARTWORK")
+        rule:SetColorTexture(unpackValues(EDGE))
+        rule:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, 0)
+        rule:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, 0)
+        rule:SetHeight(1)
+        return note
+    end
+
+    local windowNote = Section(L.SectionWindow, 0,
+        { "bgTexture", "bgColor", "edgeTexture", "borderColor", "borderSize" }, L.NotInOverlay)
+    local windowControls = {
+        Picker(tab, "bgTexture", "background", L.BackgroundTexture, -32),
+        Swatch(tab, "bgColor", L.BackgroundColor, -84),
+        Picker(tab, "edgeTexture", "border", L.BorderTexture, -128),
+        Swatch(tab, "borderColor", L.BorderColor, -180),
+        Slider(tab, "borderSize", L.BorderSize, -224),
+    }
+
+    Section(L.IconsTab, -276,
+        { "showBorder", "iconZoom", "iconEdgeTexture", "iconBorderColor", "iconBorderSize" }, "")
+    local frameCheck = Check(tab, L.IconFrame, 0, -308,
         function(options)
             if options.showBorder == nil then
                 return options.style == "bar"
@@ -557,29 +609,38 @@ do
             return options.showBorder
         end,
         function(value) SpellstepsOptions.showBorder = value end)
-    Slider(tab, "iconZoom", L.IconZoom, -38)
-    Picker(tab, "iconEdgeTexture", "border", L.IconBorderTexture, -92)
-    Swatch(tab, "iconBorderColor", L.IconBorderColor, -144)
-    Slider(tab, "iconBorderSize", L.IconBorderSize, -188)
-    local glowCheck = Check(tab, L.ShowGlow, 0, -244,
+    local frameNote = Text(tab, L.NotInOverlay, 240, -311, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    Slider(tab, "iconZoom", L.IconZoom, -342)
+    Picker(tab, "iconEdgeTexture", "border", L.IconBorderTexture, -386)
+    Swatch(tab, "iconBorderColor", L.IconBorderColor, -438)
+    Slider(tab, "iconBorderSize", L.IconBorderSize, -482)
+
+    local glowNote = Section(L.SectionGlow, -534,
+        { "showGlow", "glowType", "glowUseClass", "glowColor" }, L.OverlayOnly)
+    Check(tab, L.ShowGlow, 0, -566,
         function(options) return options.showGlow end,
         function(value) SpellstepsOptions.showGlow = value end)
-    local glowType = Choice(tab, "glowType", L.GlowType, {
+    Choice(tab, "glowType", L.GlowType, {
         { value = "proc", label = L.GlowProc },
         { value = "button", label = L.GlowButton },
         { value = "pixel", label = L.GlowPixel },
         { value = "autocast", label = L.GlowAutocast },
-    }, -274, 100)
-    local glowClass = Check(tab, L.GlowClassColor, 0, -326,
+    }, -596, 100)
+    Check(tab, L.GlowClassColor, 0, -648,
         function(options) return options.glowUseClass end,
         function(value) SpellstepsOptions.glowUseClass = value end)
-    local glowColor = Swatch(tab, "glowColor", L.GlowColor, -356)
+    local glowColor = Swatch(tab, "glowColor", L.GlowColor, -678)
+
     Track(function(options)
-        SetDisabled(border, options.style == "overlay")
-        SetDisabled(glowCheck, options.style ~= "overlay")
-        SetDisabled(glowType, options.style ~= "overlay")
-        SetDisabled(glowClass, options.style ~= "overlay")
-        SetDisabled(glowColor, options.style ~= "overlay" or options.glowUseClass)
+        local overlay = options.style == "overlay"
+        for _, control in ipairs(windowControls) do
+            SetDisabled(control, overlay)
+        end
+        windowNote:SetShown(overlay)
+        SetDisabled(frameCheck, overlay)
+        frameNote:SetShown(overlay)
+        glowNote:SetShown(not overlay)
+        SetDisabled(glowColor, options.glowUseClass)
     end)
 end
 
@@ -598,7 +659,10 @@ do
         Slider(tab, "hintSize", L.HintSize, -170),
         Swatch(tab, "hintColor", L.HintColor, -216),
     }
+    local overlayNote = Text(tab, L.NotInOverlay, 0, -262, "GameFontHighlightSmall", { 0.7, 0.72, 0.76, 1 })
+    overlayNote:Hide()
     Track(function(options)
+        overlayNote:SetShown(options.style == "overlay")
         for _, control in ipairs(controls) do
             SetDisabled(control, options.style == "overlay")
         end
@@ -723,7 +787,7 @@ local function RenderPreview()
     end
     local style = options.style == "overlay" and "bar" or options.style
     preview.frame:SetScale(1)
-    local width, height = preview:Render(options, slotFamily, style)
+    local width, height = preview:Render(options, slotFamily, style, nil, true)
     local availableWidth, availableHeight = previewBox:GetWidth() - 20, previewBox:GetHeight() - 20
     if width > 0 and height > 0 then
         preview.frame:SetScale(math.min(1, availableWidth / width, availableHeight / height))

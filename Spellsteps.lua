@@ -250,7 +250,7 @@ local function CreateView(parent)
     end
 
     -- Draws the popup for one family. Overlay passes the native button rectangles in rects.
-    function view:Render(options, familyIndex, style, rects)
+    function view:Render(options, familyIndex, style, rects, previewGlow)
         local family = families[familyIndex]
         local count = family.count
         local overlay = style == "overlay"
@@ -258,6 +258,7 @@ local function CreateView(parent)
         if not family.slots then
             return 0, 0
         end
+        local glowing = options.showGlow and (overlay or previewGlow)
 
         local size = options.iconSize
         local showIconBorder = options.showBorder
@@ -268,8 +269,22 @@ local function CreateView(parent)
         local labelWidth = 0
         for index = 1, slotCount do
             self.rows[index].frame:SetShown(index <= count)
-            if not (overlay and options.showGlow and index <= count) then
+            if not (glowing and index <= count) then
                 self:SetProc(self.rows[index], nil)
+            end
+        end
+        local function ApplyGlow()
+            if not glowing then
+                return
+            end
+            local color = options.glowColor
+            local classColor = options.glowUseClass and _G.RAID_CLASS_COLORS
+                and _G.RAID_CLASS_COLORS[select(2, UnitClass("player"))]
+            if classColor then
+                color = { classColor.r, classColor.g, classColor.b, 1 }
+            end
+            for index = 1, count do
+                self:SetProc(self.rows[index], options.glowType, color)
             end
         end
         for index = 1, count do
@@ -332,17 +347,7 @@ local function CreateView(parent)
                 row.icon:SetPoint("BOTTOMRIGHT", row.frame, "BOTTOMRIGHT", -1, 1)
                 row.number:SetPoint("TOPRIGHT", row.frame, "TOPRIGHT", -3, -3)
             end
-            if options.showGlow then
-                local color = options.glowColor
-                local classColor = options.glowUseClass and _G.RAID_CLASS_COLORS
-                    and _G.RAID_CLASS_COLORS[select(2, UnitClass("player"))]
-                if classColor then
-                    color = { classColor.r, classColor.g, classColor.b, 1 }
-                end
-                for index = 1, count do
-                    self:SetProc(self.rows[index], options.glowType, color)
-                end
-            end
+            ApplyGlow()
             return 0, 0
         end
 
@@ -413,6 +418,7 @@ local function CreateView(parent)
             row.border:SetSize(size * 1.55, size * 1.55)
             row.number:SetPoint("TOPRIGHT", row.icon, "TOPRIGHT", -2, -2)
         end
+        ApplyGlow()
         return width, height
     end
 
@@ -480,6 +486,13 @@ end
 function addon.ResetPosition()
     local options = SpellstepsOptions
     options.anchor, options.x, options.y = defaults.anchor, defaults.x, defaults.y
+    addon.Changed()
+end
+
+function addon.ResetOptions(keys)
+    for _, key in ipairs(keys) do
+        SpellstepsOptions[key] = CopyColor(defaults[key])
+    end
     addon.Changed()
 end
 
